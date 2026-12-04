@@ -54,6 +54,15 @@ var helpText = map[string][]string{
 		"The tighter the spread, the bigger the payout. Raise to double up.",
 		"Consecutive cards push. A pair pays 11 to 1 if the third makes trips.",
 	},
+	"Watattac": {
+		"Three players. Everyone antes, gets two hidden cards, and one card goes in the middle.",
+		"Your cards plus the middle card should total exactly 20. Closest takes the pot.",
+		"On your turn: Pull a card, Stay, Raise the pot, or Fold. No discards, five cards max.",
+		"If someone raises, you have to call it to stay in. Use - and + to size your raise.",
+		"Number cards are face value, J Q K are 10.",
+		"An ace subtracts 1 or 11, whichever lands you closer to 20.",
+		"Ties split the pot evenly. Any chip that can't be split is voided.",
+	},
 	"Roulette": {
 		"Pick a chip, then click numbers or outside bets to place it.",
 		"A single number pays 35 to 1. Dozens and columns pay 2 to 1.",
@@ -94,7 +103,10 @@ func modalPanel(key string, h float64, title string, lines []string) float64 {
 }
 
 func (a *App) drawHelp() {
-	lines := append([]string{}, helpText[a.helpOpen]...)
+	var lines []string
+	for _, l := range helpText[a.helpOpen] {
+		lines = append(lines, wrapText(l, 20, 700)...)
+	}
 	lines = append(lines, "", "Heads up: leaving for the lobby mid-game forfeits your current bet.")
 	h := 190 + float64(len(lines))*32
 	y := modalPanel("help|"+a.helpOpen, h, a.helpOpen, lines)

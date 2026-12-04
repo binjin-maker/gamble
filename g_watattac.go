@@ -1,0 +1,528 @@
+package main
+
+import (
+	"fmt"
+	"math/rand"
+)
+
+// Watattac: 3 players, one shared middle card (2-10), hidden hands.
+// Hand + middle should land on exactly 20. Aces subtract 1 or 11. Max 5 cards.
+// On your turn: pull, stay, raise the pot, or fold. Ties split; odd chips are voided.
+
+type wtSeat struct {
+	name   string
+	stack  int64
+	cs     []*vcard
+	x, y   float64
+	me     bool
+	stayed bool
+	folded bool
+	in     int64
+	say    string
+	sayT   float64
+	won    int64
+}
+
+type Watattac struct {
+	bet     BetSel
+	deck    *Deck
+	mid     *vcard
+	s       [3]*wtSeat
+	phase   int // 0 idle, 1 playing, 2 showdown
+	turn    int
+	first   int
+	pot     int64
+	potV    int64
+	ante    int64
+	cur     int64 // highest amount any player has put in
+	raises  int
+	mult    int64
+	msg     string
+	msgC    col
+	voided  int64
+	rebuys  int64
+	waiting bool
+}
+
+const wtMaxRaises = 4
+
+func newWatattac(a *App) Scene {
+	g := &Watattac{turn: -1, first: rand.Intn(3), mult: 1}
+	g.s[0] = &wtSeat{name: "You", x: 640, y: 548, me: true}
+	g.s[1] = &wtSeat{name: "Mabel", stack: 500, x: 210, y: 300}
+	g.s[2] = &wtSeat{name: "Duke", stack: 500, x: 1070, y: 300}
+	g.bet.at(900, 500, 18, "ANTE")
+	return g
+}
+
+func (g *Watattac) Idle() bool { return g.phase == 0 }
+
+func wtVal(c Card) int {
+	r := rankOf(c)
+	if r >= 8 {
+		return 10
+	}
+	return r + 2
+}
+
+// wtTotal adds the middle card and picks -1 or -11 for each ace, whichever lands closest to 20.
+func wtTotal(cs []Card, mid Card) int {
+	t, aces := wtVal(mid), 0
+	for _, c := range cs {
+		if rankOf(c) == 12 {
+			aces++
+		} else {
+			t += wtVal(c)
+		}
+	}
+	best := 0
+	for j := 0; j <= aces; j++ {
+		v := t - 11*j - (aces - j)
+		if j == 0 || iabs(v-20) < iabs(best-20) {
+			best = v
+		}
+	}
+	return best
+}
+
+func iabs(v int) int {
+	if v < 0 {
+		return -v
+	}
+	return v
+}
+
+func (g *Watattac) total(i int) int { return wtTotal(cardsOf(g.s[i].cs), g.mid.c) }
+
+func (g *Watattac) speak(a *App, i int, s string) {
+	if !g.s[i].me {
+		g.s[i].say, g.s[i].sayT = s, a.now
+	}
+}
+
+func (g *Watattac) give(i int) {
+	s := g.s[i]
+	c := newV(g.deck.draw(), 0, 0, s.me)
+	if !s.me {
+		house(c)
+	}
+	s.cs = append(s.cs, c)
+}
+
+// put moves chips from a seat into the pot.
+func (g *Watattac) put(a *App, i int, amt int64, delay float64) {
+	if amt <= 0 {
+		return
+	}
+	s := g.s[i]
+	fx, fy := s.x, s.y+30
+	if s.me {
+		amt = min(amt, a.bal)
+		a.bal -= amt
+		fx, fy = 900, 500
+	} else {
+		if s.stack < amt {
+			top := 500 * (1 + (amt-s.stack)/500)
+			s.stack += top
+			g.rebuys += top
+		}
+		s.stack -= amt
+	}
+	s.in += amt
+	g.pot += amt
+	g.cur = max(g.cur, s.in)
+	f := a.fly(pileCols(amt)[0].d, fx, fy, 640, 118, 18, 16, delay, func() { g.potV += amt; sfx("chip") })
+	f.noFx = !s.me
+}
+
+func (g *Watattac) deal(a *App) {
+	g.ante = g.bet.amt
+	g.deck, g.mid, g.msg, g.phase, g.turn, g.pot, g.potV, g.cur, g.raises, g.mult = newDeck(1), nil, "", 1, -1, 0, 0, 0, 0, 1
+	g.first = (g.first + 1) % 3
+	g.waiting = true
+	for i, s := range g.s {
+		s.cs, s.stayed, s.folded, s.say, s.won, s.in = nil, false, false, "", 0, 0
+		if !s.me && s.stack < g.ante {
+			g.speak(a, i, pick("Reloading.", "Buying back in.", "Hold on, more chips."))
+		}
+		g.put(a, i, g.ante, float64(i)*0.12)
+	}
+	a.after(0.5, func() {})
+	for r := 0; r < 2; r++ {
+		for k := 0; k < 3; k++ {
+			i := (g.first + k) % 3
+			a.after(0.22, func() { g.give(i) })
+		}
+	}
+	a.after(0.45, func() {
+		var c Card
+		for c = g.deck.draw(); rankOf(c) > 8; c = g.deck.draw() {
+		}
+		g.mid = house(newV(c, 640, 290, true))
+	})
+	a.after(0.7, func() {
+		g.waiting = false
+		g.turn = g.first
+		g.step(a)
+	})
+}
+
+func (g *Watattac) live() (n, last int) {
+	for i, s := range g.s {
+		if !s.folded {
+			n++
+			last = i
+		}
+	}
+	return
+}
+
+// step points g.turn at the next seat that still has something to do, or ends the hand.
+func (g *Watattac) step(a *App) {
+	if n, last := g.live(); n == 1 {
+		g.award(a, []int{last}, -1)
+		return
+	}
+	for k := 0; k < 3; k++ {
+		s := g.s[g.turn]
+		if !s.folded && !s.stayed && len(s.cs) >= 5 {
+			s.stayed = true
+		}
+		if !s.folded && (!s.stayed || s.in < g.cur) {
+			if !s.me {
+				g.bot(a, g.turn)
+			}
+			return
+		}
+		g.turn = (g.turn + 1) % 3
+	}
+	g.showdown(a)
+}
+
+func (g *Watattac) next(a *App, d float64) {
+	g.waiting = true
+	a.after(d, func() {
+		g.waiting = false
+		g.turn = (g.turn + 1) % 3
+		g.step(a)
+	})
+}
+
+func (g *Watattac) owe(i int) int64 { return g.cur - g.s[i].in }
+
+func (g *Watattac) pull(a *App, i int) {
+	g.put(a, i, g.owe(i), 0)
+	g.give(i)
+	g.next(a, 0.6)
+}
+
+func (g *Watattac) stay(a *App, i int) {
+	g.put(a, i, g.owe(i), 0)
+	g.s[i].stayed = true
+	g.next(a, 0.4)
+}
+
+func (g *Watattac) fold(a *App, i int) {
+	s := g.s[i]
+	s.folded = true
+	for _, c := range s.cs {
+		c.dim = true
+	}
+	g.next(a, 0.4)
+}
+
+func (g *Watattac) raise(a *App, i int, by int64) {
+	g.put(a, i, g.owe(i)+by, 0)
+	g.raises++
+	g.next(a, 0.5)
+}
+
+// maxRaise keeps raises to what you can still cover, so nobody gets priced out by chips alone.
+func (g *Watattac) maxRaise(a *App, i int) int64 {
+	if g.raises >= wtMaxRaises {
+		return 0
+	}
+	if g.s[0].folded {
+		return g.ante * 5
+	}
+	room := a.bal - g.owe(0)
+	if i != 0 {
+		room = a.bal - (g.cur - g.s[0].in)
+	}
+	return max(0, min(room, g.ante*5))
+}
+
+func (g *Watattac) bot(a *App, i int) {
+	s := g.s[i]
+	g.waiting = true
+	think := 1.0 + rand.Float64()*1.3
+	if g.s[0].folded {
+		think = 0.6 + rand.Float64()*0.5
+	}
+	a.after(think, func() {
+		g.waiting = false
+		cs := cardsOf(s.cs)
+		d := float64(iabs(wtTotal(cs, g.mid.c) - 20))
+		exp := d
+		if !s.stayed && len(cs) < 5 {
+			exp = 0
+			for r := 0; r < 13; r++ {
+				exp += float64(iabs(wtTotal(append(append([]Card{}, cs...), r), g.mid.c) - 20))
+			}
+			exp /= 13
+		}
+		owe := g.owe(i)
+		q := min(d, exp)
+		r := rand.Float64()
+		if owe > 0 && q > 2.6+r*2.4 {
+			g.speak(a, i, pick("I fold.", "Too rich for me.", "Nope.", "I'm out."))
+			g.fold(a, i)
+			return
+		}
+		if mr := g.maxRaise(a, i); mr >= g.ante && !s.stayed {
+			by := min(mr, g.ante*int64(1+rand.Intn(2)))
+			if (d == 0 && r < 0.75) || (d <= 1 && r < 0.4) || (d <= 2 && r < 0.15) || r < 0.05 {
+				g.speak(a, i, pick("Raise "+fmtN(by)+".", "I'll bump it "+fmtN(by)+".", fmtN(by)+" more.", "Let's make it interesting. "+fmtN(by)+"."))
+				g.raise(a, i, by)
+				return
+			}
+		}
+		call := ""
+		if owe > 0 {
+			call = "Call " + fmtN(owe) + ". "
+		}
+		if s.stayed {
+			g.speak(a, i, pick("Call "+fmtN(owe)+".", "I call.", fmtN(owe)+"? Fine."))
+			g.stay(a, i)
+		} else if d > 0 && exp < d-0.4+rand.Float64()*0.8 {
+			g.speak(a, i, call+pick("Pull.", "I'll pull one.", "One more.", "Card."))
+			g.pull(a, i)
+		} else {
+			g.speak(a, i, call+pick("I'll stay.", "I'm good.", "Staying.", "That'll do."))
+			g.stay(a, i)
+		}
+	})
+}
+
+func (g *Watattac) showdown(a *App) {
+	g.phase, g.turn = 2, -1
+	a.after(0.6, func() {
+		for _, s := range g.s {
+			if !s.folded {
+				for _, c := range s.cs {
+					c.up = true
+				}
+			}
+		}
+	})
+	a.after(1.3, func() {
+		best := 1 << 30
+		for i, s := range g.s {
+			if !s.folded {
+				best = min(best, iabs(g.total(i)-20))
+			}
+		}
+		var ws []int
+		for i, s := range g.s {
+			if !s.folded && iabs(g.total(i)-20) == best {
+				ws = append(ws, i)
+			}
+		}
+		g.award(a, ws, best)
+	})
+}
+
+// award pays the pot. Ties split evenly and any chip that can't be split is voided.
+func (g *Watattac) award(a *App, ws []int, best int) {
+	sh := g.pot / int64(len(ws))
+	g.voided += g.pot - sh*int64(len(ws))
+	for _, i := range ws {
+		g.s[i].won = sh
+		if g.s[i].me {
+			a.bal += sh
+		} else {
+			g.s[i].stack += sh
+		}
+	}
+	how := ""
+	switch {
+	case best == 0:
+		how = " (exactly 20)"
+	case best > 0:
+		how = fmt.Sprintf(" (%d away)", best)
+	}
+	me := g.s[0]
+	switch {
+	case me.won > 0 && len(ws) == 1 && best < 0:
+		g.msg, g.msgC = "Everyone folded - you take the pot! +"+fmtN(me.won-me.in), cGold
+	case me.won > 0 && len(ws) == 1:
+		g.msg, g.msgC = "You win the pot! +"+fmtN(me.won-me.in)+how, cGold
+	case me.won > 0:
+		g.msg, g.msgC = "Tie - pot split, you get "+fmtN(me.won)+how, cWhite
+	case len(ws) == 1:
+		g.msg, g.msgC = g.s[ws[0]].name+" wins the pot"+how, rgb(255, 170, 170)
+	default:
+		g.msg, g.msgC = "Mabel and Duke split the pot"+how, rgb(255, 170, 170)
+	}
+	if me.won != me.in {
+		a.outcome(me.won - me.in)
+	}
+	for i := 1; i < 3; i++ {
+		s := g.s[i]
+		switch {
+		case s.won > 0 && best == 0:
+			g.speak(a, i, pick("Twenty on the nose!", "Exactly 20. Read it and weep.", "Watattac!"))
+		case s.won > 0:
+			g.speak(a, i, pick("Closest wins!", "I'll take that.", "Mine.", "Pay up."))
+		case !s.folded && rand.Float64() < 0.7:
+			g.speak(a, i, pick("So close.", "Ugh.", "Should've stayed.", "Should've pulled.", "Nice one."))
+		}
+	}
+	g.pot, g.potV, g.phase, g.turn, g.waiting = 0, 0, 0, -1, false
+}
+
+func (g *Watattac) Frame(a *App) {
+	if a.topBar("Watattac") {
+		a.setScene(a.menu)
+		return
+	}
+	if g.potV > 0 {
+		chipPile(640, 118, 16, g.potV)
+		otxt("Pot "+fmtN(g.potV), 640, 166, 30, cWhite, 0)
+	}
+	if g.mid != nil {
+		g.mid.sc = 1.0
+		g.mid.tx, g.mid.ty = 640, 290
+		g.mid.draw(a)
+		txt("MIDDLE", 640, 380, 16, rgba(255, 255, 255, 150), 0)
+	} else {
+		sprite("wtslot", 580, 208, 120, 164, func() { rrectS(4, 4, 112, 156, 12, 3, rgba(255, 255, 255, 70)) })
+		if len(g.s[0].cs) == 0 {
+			otxt("Get to exactly 20", 640, 150, 34, rgba(255, 255, 255, 120), 0)
+		}
+	}
+	myTurn := g.phase == 1 && g.turn == 0 && !g.waiting && !a.busy()
+	for i, s := range g.s {
+		sc, gap, cy := 0.62, 30.0, s.y-62
+		if s.me {
+			sc, gap, cy = 0.82, 66, s.y-74
+		}
+		rowLayout(s.cs, s.x, cy, gap)
+		for _, c := range s.cs {
+			c.sc = sc
+			c.draw(a)
+		}
+		w := 150.0
+		if s.me {
+			w = 190
+		}
+		if g.phase == 1 && g.turn == i && !g.waiting && (!s.me || myTurn) {
+			sprite(fmt.Sprint("turn|", w), s.x-w/2-9, s.y-9, w+18, 92, func() { rrectS(4, 4, w+10, 84, 8, 4, cGold) })
+		}
+		stack := s.stack
+		if s.me {
+			stack = a.bal
+		}
+		plaque(s.x, s.y, w, fmtN(stack), s.name, s.me)
+		tag, tagC := "", rgba(0, 0, 0, 190)
+		shown := s.me || (len(s.cs) > 0 && s.cs[0].f > 0.9)
+		if shown && g.mid != nil && len(s.cs) >= 2 {
+			t := g.total(i)
+			if s.me {
+				tx := s.x - float64(len(s.cs)-1)*33 - 78
+				otxt(fmt.Sprint(t), tx, cy, 44, cWhite, 0)
+				sub := fmt.Sprintf("%d away", iabs(t-20))
+				if t == 20 {
+					sub = "exactly 20!"
+				}
+				txt(sub, tx, cy+36, 16, cGold, 0)
+			} else {
+				tag = fmt.Sprintf("Total %d", t)
+			}
+		}
+		switch {
+		case s.folded:
+			tag = "Folded"
+		case s.won > 0 && g.phase == 0:
+			tagC = rgba(150, 110, 0, 240)
+			if s.me || tag == "" {
+				tag = "Winner"
+			}
+		case g.phase == 1 && s.stayed:
+			tag = "Stayed"
+		}
+		if tag != "" {
+			tx, ty := s.x, cy+6
+			if s.me {
+				tx, ty = s.x+float64(len(s.cs)-1)*33+100, cy
+			}
+			pill(tag, tx, ty, 18, tagC, cWhite)
+		}
+		if g.phase != 0 && s.in > 0 && !s.me {
+			txt("in for "+fmtN(s.in), s.x, s.y+90, 15, rgba(255, 255, 255, 160), 0)
+		}
+		if !s.me {
+			dir, bx := 1, s.x+float64(len(s.cs))*15+34
+			if s.x > 640 {
+				dir, bx = -1, s.x-float64(len(s.cs))*15-34
+			}
+			if s.say != "" && a.now-s.sayT < 2.6 {
+				bubble(s.say, bx, cy-34, dir, 0)
+			} else if g.phase == 1 && g.turn == i && !s.folded {
+				bubble("", bx, cy-34, dir, 1+int(a.now*2.5)%3)
+			}
+		}
+	}
+	banner(g.msg, 420, 28, g.msgC)
+	idle := g.phase == 0 && !a.busy()
+	g.bet.hide = g.phase != 0
+	g.bet.ui(a, idle)
+	if g.phase == 0 {
+		if a.button("Deal", 900, 636, 220, 64, idle && g.bet.ok(a)) {
+			g.deal(a)
+		}
+		return
+	}
+	if !myTurn {
+		return
+	}
+	me, owe := g.s[0], g.owe(0)
+	if owe > 0 {
+		pill(fmtN(owe)+" to call", 850, 606, 18, rgb(150, 30, 30), cWhite)
+	}
+	if a.button("Fold", 500, 636, 130, 64, true) {
+		g.fold(a, 0)
+		return
+	}
+	if me.stayed {
+		if a.button("Call "+fmtN(owe), 650, 636, 240, 64, true) {
+			g.stay(a, 0)
+		}
+		return
+	}
+	sl, pl := "Stay", "Pull"
+	if owe > 0 {
+		sl, pl = "Call & Stay", "Call & Pull"
+	}
+	if a.button(sl, 644, 636, 180, 64, true) {
+		g.stay(a, 0)
+		return
+	}
+	if a.button(pl, 838, 636, 180, 64, len(me.cs) < 5) {
+		g.pull(a, 0)
+		return
+	}
+	mr := g.maxRaise(a, 0)
+	g.mult = max(1, min(g.mult, mr/max(1, g.ante)))
+	by := g.mult * g.ante
+	can := mr >= g.ante
+	if a.button("-", 1032, 592, 46, 38, can && g.mult > 1) {
+		g.mult--
+	}
+	if a.button("+", 1084, 592, 46, 38, can && (g.mult+1)*g.ante <= mr) {
+		g.mult++
+	}
+	if a.button("Raise +"+fmtN(by), 1032, 636, 220, 64, can) {
+		g.raise(a, 0, by)
+	}
+}

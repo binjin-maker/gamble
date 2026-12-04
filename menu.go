@@ -37,6 +37,12 @@ func newMenu() *Menu {
 			poly(rgb(255, 120, 120), x-48, y+6, x-78, y+6, x-63, y+30)
 		}},
 		{"Red Dog", newRedDog, func(x, y float64) { mc(3, x-58, y, 0); mc(52, x, y, 0); mc(48, x+58, y, 0) }},
+		{"Watattac", newWatattac, func(x, y float64) {
+			mc(52, x-50, y, -0.12)
+			mc(20, x, y-4, 0)
+			mc(52, x+50, y, 0.12)
+			otxtRaw("20", x, y+22, 30, cGold, 0)
+		}},
 		{"Roulette", newRoulette, func(x, y float64) {
 			circle(x, y, 40, rgb(92, 52, 20))
 			for i := 0; i < 12; i++ {

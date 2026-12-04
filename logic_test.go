@@ -122,3 +122,84 @@ func TestRTP(t *testing.T) {
 	}
 	t.Logf("slots rtp %.3f", rtp)
 }
+
+func TestWatattac(t *testing.T) {
+	cs := func(ss ...string) []Card { return h(ss...) }
+	cases := []struct {
+		hand []Card
+		mid  string
+		want int
+	}{
+		{cs("Kc", "5d"), "5h", 20},
+		{cs("Kc", "Qd", "Ac"), "5h", 24},
+		{cs("Kc", "Qd", "Ac"), "Th", 19},
+		{cs("Kc", "Qd", "Ac", "Ad"), "Th", 18},
+		{cs("9c", "9d", "Ac"), "3h", 20},
+		{cs("2c", "3d"), "4h", 9},
+	}
+	for i, c := range cases {
+		if got := wtTotal(c.hand, h(c.mid)[0]); got != c.want {
+			t.Fatalf("case %d: got %d want %d", i, got, c.want)
+		}
+	}
+	a := &App{bal: 500, hook: func(*App) {}, seen: map[string]bool{}, owned: map[int]bool{0: true}, ownedFx: map[int]bool{0: true}}
+	g := newWatattac(a).(*Watattac)
+	folds, raises, splits := 0, 0, 0
+	for hand := 0; hand < 3000; hand++ {
+		g.bet.amt = []int64{1, 5, 10, 25}[rand.Intn(4)]
+		if a.bal < g.bet.amt {
+			a.bal = 500
+		}
+		g.voided, g.rebuys = 0, 0
+		before := a.bal + g.s[1].stack + g.s[2].stack
+		g.deal(a)
+		for it := 0; g.phase != 0; it++ {
+			if it > 20000 {
+				t.Fatalf("hand %d stalled phase %d turn %d", hand, g.phase, g.turn)
+			}
+			a.now += 0.05
+			a.runQueue()
+			a.flies = nil
+			if a.bal < 0 || g.s[1].stack < 0 || g.s[2].stack < 0 {
+				t.Fatalf("negative chips hand %d", hand)
+			}
+			if g.phase == 1 && g.turn == 0 && !g.waiting && !a.busy() {
+				me := g.s[0]
+				if g.owe(0) > a.bal {
+					t.Fatalf("hand %d: owe %d > bal %d", hand, g.owe(0), a.bal)
+				}
+				switch r := rand.Intn(10); {
+				case r == 0:
+					g.fold(a, 0)
+					folds++
+				case me.stayed:
+					g.stay(a, 0)
+				case r < 3 && g.maxRaise(a, 0) >= g.ante:
+					g.raise(a, 0, g.ante)
+					raises++
+				case r < 6 && len(me.cs) < 5:
+					g.pull(a, 0)
+				default:
+					g.stay(a, 0)
+				}
+			}
+		}
+		n := 0
+		for i, s := range g.s {
+			if len(s.cs) > 5 {
+				t.Fatalf("seat %d has %d cards", i, len(s.cs))
+			}
+			if s.won > 0 {
+				n++
+			}
+		}
+		if n > 1 {
+			splits++
+		}
+		after := a.bal + g.s[1].stack + g.s[2].stack
+		if after != before+g.rebuys-g.voided {
+			t.Fatalf("hand %d: chips %d -> %d (rebuys %d voided %d)", hand, before, after, g.rebuys, g.voided)
+		}
+	}
+	t.Logf("folds %d raises %d splits %d", folds, raises, splits)
+}
