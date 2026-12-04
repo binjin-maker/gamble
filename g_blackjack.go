@@ -158,9 +158,9 @@ func (g *BJ) deal(a *App) {
 	a.bal -= h.bet
 	g.dealer, g.hands, g.cur, g.msg, g.phase = nil, []*bjHand{h}, 0, "", 2
 	a.after(0.05, func() { h.cs = append(h.cs, g.card(true)) })
-	a.after(0.28, func() { g.dealer = append(g.dealer, g.card(true)) })
+	a.after(0.28, func() { g.dealer = append(g.dealer, house(g.card(true))) })
 	a.after(0.28, func() { h.cs = append(h.cs, g.card(true)) })
-	a.after(0.28, func() { g.dealer = append(g.dealer, g.card(false)) })
+	a.after(0.28, func() { g.dealer = append(g.dealer, house(g.card(false))) })
 	a.after(0.45, func() {
 		if bjTotal(h.cs) == 21 || bjTotal(g.dealer) == 21 {
 			g.settle(a)
@@ -219,7 +219,7 @@ func (g *BJ) next(a *App) {
 	var st func()
 	st = func() {
 		if live && bjTotal(g.dealer) < 17 {
-			g.dealer = append(g.dealer, g.card(true))
+			g.dealer = append(g.dealer, house(g.card(true)))
 			a.after(0.55, st)
 		} else {
 			g.settle(a)

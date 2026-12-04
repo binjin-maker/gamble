@@ -293,11 +293,33 @@ func drawSuit(suit int, cx, cy, size float64) { fillP(suitPath(suit, cx, cy, siz
 
 var rankStr = []string{"2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"}
 
-func renderCard(id int) {
-	rrect(0, 0, CW, CH, 11, rgb(170, 170, 170))
+type Skin struct {
+	name       string
+	price      int64
+	face, band col
+	red, blk   col
+	b1, b2     col
+	bord       col
+}
+
+var skins = []Skin{
+	{"Classic", 0, rgb(255, 255, 255), rgb(234, 234, 234), rgb(205, 15, 15), rgb(15, 15, 15), rgb(24, 86, 200), rgb(16, 66, 170), rgb(255, 255, 255)},
+	{"Crimson", 750, rgb(255, 250, 240), rgb(245, 230, 212), rgb(190, 15, 25), rgb(40, 15, 15), rgb(170, 20, 30), rgb(125, 10, 20), rgb(255, 240, 225)},
+	{"Emerald", 1000, rgb(244, 255, 246), rgb(218, 240, 222), rgb(200, 30, 30), rgb(8, 70, 35), rgb(15, 125, 62), rgb(8, 92, 44), rgb(235, 255, 240)},
+	{"Royal", 1500, rgb(250, 245, 255), rgb(230, 220, 245), rgb(200, 25, 80), rgb(55, 22, 100), rgb(98, 42, 165), rgb(66, 24, 122), rgb(240, 230, 255)},
+	{"Midnight", 2500, rgb(30, 32, 40), rgb(20, 21, 27), rgb(255, 85, 95), rgb(236, 236, 242), rgb(24, 26, 34), rgb(12, 13, 18), rgb(215, 180, 80)},
+	{"Gold Rush", 4000, rgb(255, 248, 220), rgb(246, 228, 170), rgb(190, 30, 20), rgb(92, 62, 0), rgb(218, 168, 22), rgb(172, 122, 6), rgb(255, 238, 160)},
+	{"Neon", 6000, rgb(18, 11, 34), rgb(32, 15, 58), rgb(255, 70, 205), rgb(70, 232, 255), rgb(44, 12, 86), rgb(22, 6, 48), rgb(255, 70, 205)},
+	{"Ice", 10000, rgb(236, 248, 255), rgb(204, 232, 250), rgb(230, 60, 95), rgb(22, 72, 132), rgb(122, 202, 240), rgb(72, 162, 216), rgb(255, 255, 255)},
+}
+
+var curSkin int
+
+func renderCard(id int, k Skin) {
+	rrect(0, 0, CW, CH, 11, rgba(60, 60, 60, 200))
 	if id == 52 {
-		rrect(1, 1, CW-2, CH-2, 10, cWhite)
-		rrect(6, 6, CW-12, CH-12, 7, rgb(24, 86, 200))
+		rrect(1, 1, CW-2, CH-2, 10, k.bord)
+		rrect(6, 6, CW-12, CH-12, 7, k.b1)
 		p := &vector.Path{}
 		p.MoveTo(X(6), Y(92))
 		p.QuadTo(X(55), Y(120), X(104), Y(84))
@@ -306,11 +328,17 @@ func renderCard(id int) {
 		p.LineTo(X(13), Y(148))
 		p.ArcTo(X(6), Y(148), X(6), Y(141), L(7))
 		p.Close()
-		fillP(p, rgb(16, 66, 170))
-		rrectS(12, 12, CW-24, CH-24, 5, 1.5, rgba(255, 255, 255, 70))
+		fillP(p, k.b2)
+		e := k.bord
+		e.A = 80
+		rrectS(12, 12, CW-24, CH-24, 5, 1.5, e)
+		if k.price > 0 {
+			e.A = 150
+			fillP(suitPath(3, 55, 74, 50), e)
+		}
 		return
 	}
-	rrect(1, 1, CW-2, CH-2, 10, cWhite)
+	rrect(1, 1, CW-2, CH-2, 10, k.face)
 	p := &vector.Path{}
 	p.MoveTo(X(1), Y(96))
 	p.QuadTo(X(55), Y(78), X(109), Y(96))
@@ -319,21 +347,27 @@ func renderCard(id int) {
 	p.LineTo(X(11), Y(153))
 	p.ArcTo(X(1), Y(153), X(1), Y(143), L(10))
 	p.Close()
-	fillP(p, rgb(234, 234, 234))
+	fillP(p, k.band)
+	if k.price >= 2500 {
+		rrectS(2, 2, CW-4, CH-4, 9, 2, k.bord)
+	}
 	r, s := id%13, id/13
-	c := suitCol(s)
+	c := k.blk
+	if s == 1 || s == 2 {
+		c = k.red
+	}
 	rs := rankStr[r]
 	if r == 8 {
 		txt(rs, 6, 24, 32, c, -1)
 	} else {
 		txt(rs, 9, 24, 36, c, -1)
 	}
-	drawSuit(s, 21, 56, 21)
-	drawSuit(s, 82, 27, 34)
-	drawSuit(s, 55, 104, 76)
+	fillP(suitPath(s, 21, 56, 21), c)
+	fillP(suitPath(s, 82, 27, 34), c)
+	fillP(suitPath(s, 55, 104, 76), c)
 }
 
-func cardImg(id int) *ebiten.Image {
+func cardImg(skin, id int) *ebiten.Image {
 	if cardCacheS != S {
 		for _, im := range cardCache {
 			im.Deallocate()
@@ -341,21 +375,26 @@ func cardImg(id int) *ebiten.Image {
 		cardCache = map[int]*ebiten.Image{}
 		cardCacheS = S
 	}
-	if im, ok := cardCache[id]; ok {
+	key := skin*100 + id
+	if im, ok := cardCache[key]; ok {
 		return im
 	}
 	im := ebiten.NewImage(int(math.Ceil(CW*S))+4, int(math.Ceil(CH*S))+4)
 	ps, pox, poy := scr, OX, OY
 	scr, OX, OY = im, 2, 2
-	renderCard(id)
+	renderCard(id, skins[skin])
 	scr, OX, OY = ps, pox, poy
-	cardCache[id] = im
+	cardCache[key] = im
 	return im
 }
 
 // drawCard draws card id (52 = back) centered at cx,cy.
 func drawCard(id int, cx, cy, sc, rot, xs float64, tint float64) {
-	im := cardImg(id)
+	drawCardS(curSkin, id, cx, cy, sc, rot, xs, tint)
+}
+
+func drawCardS(skin, id int, cx, cy, sc, rot, xs float64, tint float64) {
+	im := cardImg(skin, id)
 	b := im.Bounds()
 	base := func(dx, dy float64) *ebiten.DrawImageOptions {
 		op := &ebiten.DrawImageOptions{Filter: ebiten.FilterLinear}

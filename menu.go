@@ -75,6 +75,10 @@ func (m *Menu) Frame(a *App) {
 	otxt("GAMBLR", 640, 50, 62, cGold, 0)
 	txt("no stakes  ·  just buckaroos", 640, 94, 18, rgba(255, 255, 255, 170), 0)
 	a.topBarMenu()
+	if a.button("Card Skins", 22, 20, 180, 52, true) {
+		a.setScene(&Shop{})
+		return
+	}
 	for i, it := range m.items {
 		const tw = 230.0
 		x, y := 43+float64(i%5)*241, 122+float64(i/5)*178
@@ -85,7 +89,7 @@ func (m *Menu) Frame(a *App) {
 		if hov {
 			y -= 4
 		}
-		sprite(fmt.Sprint("tile|", i, hov), x-4, y-4, tw+8, 178, func() {
+		sprite(fmt.Sprint("tile|", i, hov, curSkin), x-4, y-4, tw+8, 178, func() {
 			x, y := 4.0, 4.0
 			rrect(x, y+6, tw, 164, 16, rgba(0, 0, 0, 80))
 			rrect(x, y, tw, 164, 16, rgb(12, 74, 30))

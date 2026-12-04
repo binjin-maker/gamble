@@ -74,6 +74,14 @@ func (g *BJPlus) card(up bool) *vcard {
 	return c
 }
 
+func (g *BJPlus) seatCard(s *bpSeat) *vcard {
+	c := g.card(true)
+	if !s.me {
+		house(c)
+	}
+	return c
+}
+
 func (g *BJPlus) deal(a *App) {
 	if len(g.shoe.c) < 80 {
 		g.shoe = newDeck(6)
@@ -98,10 +106,10 @@ func (g *BJPlus) deal(a *App) {
 	a.after(0.5, func() {})
 	for r := 0; r < 2; r++ {
 		for _, s := range g.s {
-			a.after(0.24, func() { s.cs = append(s.cs, g.card(true)) })
+			a.after(0.24, func() { s.cs = append(s.cs, g.seatCard(s)) })
 		}
 		a.after(0.24, func() {
-			c := g.card(r == 0)
+			c := house(g.card(r == 0))
 			c.sc = 0.85
 			g.dealer = append(g.dealer, c)
 		})
@@ -168,7 +176,7 @@ func (g *BJPlus) botStep(a *App, i int) {
 			s.shown = s.bet
 			sfx("chip")
 			g.speak(a, i, pick("Double down!", "Doubling.", "Double it."))
-			a.after(0.6, func() { s.cs = append(s.cs, g.card(true)) })
+			a.after(0.6, func() { s.cs = append(s.cs, g.seatCard(s)) })
 			a.after(0.7, func() {
 				if bjTotal(s.cs) > 21 {
 					g.speak(a, i, pick("Ugh, bust.", "No way.", "Of course."))
@@ -177,7 +185,7 @@ func (g *BJPlus) botStep(a *App, i int) {
 			})
 		default:
 			g.speak(a, i, pick("Hit me.", "Hit.", "Card.", "One more."))
-			a.after(0.6, func() { s.cs = append(s.cs, g.card(true)) })
+			a.after(0.6, func() { s.cs = append(s.cs, g.seatCard(s)) })
 			a.after(0.6, func() {
 				switch t := bjTotal(s.cs); {
 				case t > 21:
@@ -206,7 +214,7 @@ func (g *BJPlus) dealerPlay(a *App) {
 	var st func()
 	st = func() {
 		if live && bjTotal(g.dealer) < 17 {
-			c := g.card(true)
+			c := house(g.card(true))
 			c.sc = 0.85
 			g.dealer = append(g.dealer, c)
 			a.after(0.8, st)

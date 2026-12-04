@@ -234,7 +234,7 @@ func (g *TCP) Frame(a *App) {
 			d := newDeck(1)
 			for i := 0; i < 3; i++ {
 				a.after(0.2, func() { g.pl = append(g.pl, newV(d.draw(), 0, 0, true)) })
-				a.after(0.2, func() { g.dl = append(g.dl, newV(d.draw(), 0, 0, false)) })
+				a.after(0.2, func() { g.dl = append(g.dl, house(newV(d.draw(), 0, 0, false))) })
 			}
 			a.after(0.3, func() { g.phase = 1 })
 		}

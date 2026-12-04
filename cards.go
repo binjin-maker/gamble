@@ -164,13 +164,20 @@ type vcard struct {
 	sc     float64
 	dim    bool
 	lift   float64
+	skin   int
 }
 
 const deckX, deckY = 640.0, -140.0
 
 func newV(c Card, tx, ty float64, up bool) *vcard {
 	sfx("card")
-	return &vcard{c: c, x: deckX, y: deckY, tx: tx, ty: ty, up: up, sc: 1}
+	return &vcard{c: c, x: deckX, y: deckY, tx: tx, ty: ty, up: up, sc: 1, skin: curSkin}
+}
+
+// house deals a card in the classic deck (dealer and bots don't wear your skin).
+func house(v *vcard) *vcard {
+	v.skin = 0
+	return v
 }
 
 func (v *vcard) draw(a *App) {
@@ -193,7 +200,7 @@ func (v *vcard) draw(a *App) {
 	if v.dim {
 		t = 0.5
 	}
-	drawCard(id, v.x, v.y-v.lift, v.sc, v.rot, xs, t)
+	drawCardS(v.skin, id, v.x, v.y-v.lift, v.sc, v.rot, xs, t)
 }
 
 func drawAll(a *App, cs []*vcard) {

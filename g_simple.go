@@ -197,7 +197,7 @@ func (g *War) Frame(a *App) {
 			g.pl, g.dl, g.burn, g.msg, g.phase, g.pend = nil, nil, nil, "", 2, 0
 			d := newDeck(1)
 			a.after(0.1, func() { g.pl = append(g.pl, newV(d.draw(), 0, 0, true)) })
-			a.after(0.35, func() { g.dl = append(g.dl, newV(d.draw(), 0, 0, true)) })
+			a.after(0.35, func() { g.dl = append(g.dl, house(newV(d.draw(), 0, 0, true))) })
 			a.after(0.6, func() {
 				p, dd := rankOf(g.pl[0].c), rankOf(g.dl[0].c)
 				switch {
@@ -227,13 +227,13 @@ func (g *War) Frame(a *App) {
 					c := newV(52, 300+i*30, 335, false)
 					c.sc = 0.7
 					g.burn = append(g.burn, c)
-					c2 := newV(52, 920+i*30, 335, false)
+					c2 := house(newV(52, 920+i*30, 335, false))
 					c2.sc = 0.7
 					g.burn = append(g.burn, c2)
 				})
 			}
 			a.after(0.4, func() { g.pl = append(g.pl, newV(rand.Intn(52), 0, 0, true)) })
-			a.after(0.35, func() { g.dl = append(g.dl, newV(rand.Intn(52), 0, 0, true)) })
+			a.after(0.35, func() { g.dl = append(g.dl, house(newV(rand.Intn(52), 0, 0, true))) })
 			a.after(0.6, func() {
 				g.raise = g.pend
 				if rankOf(g.pl[1].c) >= rankOf(g.dl[1].c) {

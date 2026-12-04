@@ -52,6 +52,8 @@ type App struct {
 	confirm  bool
 	quitAsk  bool
 	quit     bool
+	skin     int
+	owned    map[int]bool
 	frames   int
 }
 
@@ -110,6 +112,7 @@ func (a *App) drawFlies() {
 }
 
 func (a *App) setScene(s Scene) {
+	a.helpOpen, a.confirm = "", false
 	a.flies = nil
 	a.q = Queue{}
 	a.scene = s
@@ -307,9 +310,10 @@ func (a *App) barRaw(title string, showHome, hv, hs bool) {
 
 func main() {
 	initGfx()
-	a := &App{bal: 500, sound: true, last: time.Now(), seen: map[string]bool{}}
+	a := &App{bal: 500, sound: true, last: time.Now(), seen: map[string]bool{}, owned: map[int]bool{0: true}}
 	a.load()
 	soundOn = func() bool { return a.sound }
+	curSkin = a.skin
 	a.menu = newMenu()
 	a.scene = a.menu
 	cleanupOld()

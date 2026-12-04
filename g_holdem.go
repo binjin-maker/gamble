@@ -182,6 +182,9 @@ func (g *Holdem) start(a *App) {
 			i := (g.dealer + k) % 4
 			a.after(0.17, func() {
 				c := newV(g.deck.draw(), 0, 0, i == 0)
+				if i != 0 {
+					house(c)
+				}
 				g.p[i].cs = append(g.p[i].cs, c)
 			})
 		}
@@ -275,7 +278,7 @@ func (g *Holdem) nextStage(a *App) {
 	}
 	a.after(0.45, func() {})
 	for i := 0; i < n; i++ {
-		a.after(0.34, func() { g.board = append(g.board, newV(g.deck.draw(), 0, 0, true)) })
+		a.after(0.34, func() { g.board = append(g.board, house(newV(g.deck.draw(), 0, 0, true))) })
 	}
 	if can > 1 {
 		a.after(0.01, func() { g.react(a, -1, 0.3, "Hmm.", "Interesting.", "Okay...", "Huh.") })
