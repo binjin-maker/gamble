@@ -18,7 +18,7 @@ type Bac struct {
 	wag    int64
 }
 
-func newBac(a *App) Scene { return &Bac{bet: BetSel{10}} }
+func newBac(a *App) Scene { return &Bac{bet: BetSel{amt: 10}} }
 func (g *Bac) Idle() bool { return g.phase == 0 }
 
 func bacVal(cs []*vcard) int {
@@ -73,19 +73,13 @@ func (g *Bac) Frame(a *App) {
 			otxtRaw(names[i], x+120, 440, 30, cWhite, 0)
 			txt(pays[i], x+120, 474, 18, cWhite, 0)
 		})
-		if i == g.side {
-			amt := g.bet.amt
-			if g.phase != 0 {
-				amt = g.wag
-			}
-			chipStack(x+120, 522, 17, amt)
-		}
 		if hov && a.click {
 			g.side = i
 			sfx("chip")
 		}
 	}
 	banner(g.msg, 365, 34, g.msgC)
+	g.bet.at(250+float64(g.side)*270+120, 526, 15, "")
 	g.bet.ui(a, idle)
 	if a.button("Deal", 900, 636, 220, 64, idle && g.bet.ok(a)) {
 		g.deal(a)
@@ -168,9 +162,10 @@ type War struct {
 	msg        string
 	msgC       col
 	wag, raise int64
+	pend       int64
 }
 
-func newWar(a *App) Scene { return &War{bet: BetSel{10}} }
+func newWar(a *App) Scene { return &War{bet: BetSel{amt: 10}} }
 func (g *War) Idle() bool { return g.phase == 0 }
 
 func (g *War) Frame(a *App) {
@@ -188,8 +183,9 @@ func (g *War) Frame(a *App) {
 	rowLayout(g.pl, 640, 470, 80)
 	drawAll(a, g.dl)
 	drawAll(a, g.pl)
-	if g.phase != 0 {
-		chipStack(420, 480, 20, g.wag+g.raise)
+	g.bet.at(430, 470, 20, "BET")
+	if g.raise > 0 {
+		chipPile(430, 400, 20, g.raise)
 	}
 	banner(g.msg, 335, 36, g.msgC)
 	idle := g.phase == 0 && !a.busy()
@@ -198,7 +194,7 @@ func (g *War) Frame(a *App) {
 		if a.button("Deal", 900, 636, 220, 64, idle && g.bet.ok(a)) {
 			g.wag, g.raise = g.bet.amt, 0
 			a.bal -= g.wag
-			g.pl, g.dl, g.burn, g.msg, g.phase = nil, nil, nil, "", 2
+			g.pl, g.dl, g.burn, g.msg, g.phase, g.pend = nil, nil, nil, "", 2, 0
 			d := newDeck(1)
 			a.after(0.1, func() { g.pl = append(g.pl, newV(d.draw(), 0, 0, true)) })
 			a.after(0.35, func() { g.dl = append(g.dl, newV(d.draw(), 0, 0, true)) })
@@ -219,8 +215,11 @@ func (g *War) Frame(a *App) {
 		if a.button("Surrender", 600, 636, 220, 64, true) {
 			g.end(a, g.wag/2)
 		} else if a.button("Go to War!", 840, 636, 280, 64, true) {
-			g.raise = min(g.wag, a.bal)
-			a.bal -= g.raise
+			rz := min(g.wag, a.bal)
+			a.bal -= rz
+			a.fly(25, 980, 668, 430, 400, 29, 20, 0, func() { g.raise = rz; sfx("chip") })
+			g.raise = 0
+			g.pend = rz
 			g.msg, g.phase = "", 2
 			for i := 0; i < 3; i++ {
 				i := float64(i)
@@ -236,6 +235,7 @@ func (g *War) Frame(a *App) {
 			a.after(0.4, func() { g.pl = append(g.pl, newV(rand.Intn(52), 0, 0, true)) })
 			a.after(0.35, func() { g.dl = append(g.dl, newV(rand.Intn(52), 0, 0, true)) })
 			a.after(0.6, func() {
+				g.raise = g.pend
 				if rankOf(g.pl[1].c) >= rankOf(g.dl[1].c) {
 					g.end(a, g.wag+g.raise*2)
 				} else {
@@ -270,7 +270,7 @@ type HiLo struct {
 	wins  int
 }
 
-func newHiLo(a *App) Scene { return &HiLo{bet: BetSel{10}} }
+func newHiLo(a *App) Scene { return &HiLo{bet: BetSel{amt: 10}} }
 func (g *HiLo) Idle() bool { return g.phase == 0 }
 
 func (g *HiLo) Frame(a *App) {
@@ -357,17 +357,18 @@ func (g *HiLo) guess(a *App, higher bool, m float64) {
 // ---------- Red Dog ----------
 
 type RedDog struct {
-	bet   BetSel
-	cs    []*vcard // left, right, middle
-	phase int
-	msg   string
-	msgC  col
-	wag   int64
-	info  string
-	deck  *Deck
+	bet    BetSel
+	cs     []*vcard // left, right, middle
+	phase  int
+	msg    string
+	msgC   col
+	wag    int64
+	info   string
+	deck   *Deck
+	raised int64
 }
 
-func newRedDog(a *App) Scene { return &RedDog{bet: BetSel{10}} }
+func newRedDog(a *App) Scene { return &RedDog{bet: BetSel{amt: 10}} }
 func (g *RedDog) Idle() bool { return g.phase == 0 }
 
 func rdPay(spread int) int64 {
@@ -409,8 +410,9 @@ func (g *RedDog) Frame(a *App) {
 	if len(g.cs) < 3 {
 		sprite("rdslot", 570, 284, 140, 192, func() { rrectS(4, 4, 132, 184, 12, 3, rgba(255, 255, 255, 70)) })
 	}
-	if g.phase != 0 {
-		chipStack(640, 545, 20, g.wag)
+	g.bet.at(640, 530, 18, "")
+	if g.raised > 0 {
+		chipPile(740, 530, 18, g.raised)
 	}
 	if g.info != "" {
 		otxt(g.info, 640, 262, 26, cWhite, 0)
@@ -422,7 +424,7 @@ func (g *RedDog) Frame(a *App) {
 		if a.button("Deal", 900, 636, 220, 64, idle && g.bet.ok(a)) {
 			g.wag = g.bet.amt
 			a.bal -= g.wag
-			g.cs, g.msg, g.info, g.phase = nil, "", "", 2
+			g.cs, g.msg, g.info, g.phase, g.raised = nil, "", "", 2, 0
 			d := newDeck(1)
 			a.after(0.1, func() { g.cs = append(g.cs, newV(d.draw(), 0, 0, true)) })
 			a.after(0.3, func() { g.cs = append(g.cs, newV(d.draw(), 0, 0, true)) })
@@ -456,7 +458,8 @@ func (g *RedDog) Frame(a *App) {
 		} else if a.button("Raise +"+fmtN(g.bet.amt), 840, 636, 280, 64, a.bal >= g.bet.amt) {
 			a.bal -= g.bet.amt
 			g.wag += g.bet.amt
-			sfx("chip")
+			rz := g.bet.amt
+			a.fly(25, 980, 668, 740, 530, 29, 18, 0, func() { g.raised = rz; sfx("chip") })
 			g.third(a, g.deck, sp-1)
 		}
 	}

@@ -3,6 +3,15 @@ package main
 import "fmt"
 
 func (a *App) outcome(net int64) {
+	if net > 0 {
+		i := 0
+		for _, c := range pileCols(net) {
+			for k := 0; k < c.n && i < 9; k++ {
+				a.fly(c.d, 640+float64(i%3-1)*30, 340, 1120, 44, 24, 16, float64(i)*0.07, nil)
+				i++
+			}
+		}
+	}
 	switch {
 	case net >= 500:
 		sfx("bigwin")
@@ -40,7 +49,7 @@ type BJ struct {
 	msgC   col
 }
 
-func newBJ(a *App) Scene { return &BJ{bet: BetSel{10}, shoe: newDeck(6)} }
+func newBJ(a *App) Scene { return &BJ{bet: BetSel{amt: 10}, shoe: newDeck(6)} }
 
 func (g *BJ) Idle() bool { return g.phase == 0 }
 
@@ -97,6 +106,9 @@ func (g *BJ) Frame(a *App) {
 		}
 		otxt(fmt.Sprint(bjTotal(up)), 640-float64(len(g.dealer))*31-70, 170, 34, cWhite, 0)
 	}
+	solo := g.phase == 0 || (len(g.hands) == 1 && g.hands[0].bet == g.bet.amt)
+	g.bet.at(920, 470, 20, "BET")
+	g.bet.hide = !solo
 	for i, h := range g.hands {
 		x := g.hx(i)
 		rowLayout(h.cs, x, 440, 50)
@@ -104,8 +116,10 @@ func (g *BJ) Frame(a *App) {
 		if len(h.cs) > 0 {
 			otxt(fmt.Sprint(bjTotal(h.cs)), x-float64(len(h.cs))*25-70, 440, 34, cWhite, 0)
 		}
-		chipStack(x+float64(len(h.cs))*25+75, 470, 20, h.bet)
-		otxt(fmtN(h.bet), x+float64(len(h.cs))*25+75, 505, 20, cWhite, 0)
+		if !solo {
+			chipStack(x+float64(len(h.cs))*25+75, 470, 20, h.bet)
+			otxt(fmtN(h.bet), x+float64(len(h.cs))*25+75, 505, 20, cWhite, 0)
+		}
 		if g.phase == 1 && i == g.cur && len(g.hands) > 1 {
 			sprite("bjarrow", x-14, 528, 28, 22, func() { poly(cGold, 2, 20, 26, 20, 14, 2) })
 		}

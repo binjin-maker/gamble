@@ -19,7 +19,7 @@ type VP struct {
 	deck  *Deck
 }
 
-func newVP(a *App) Scene { return &VP{bet: BetSel{5}, hit: -1} }
+func newVP(a *App) Scene { return &VP{bet: BetSel{amt: 5}, hit: -1} }
 func (g *VP) Idle() bool { return g.phase == 0 }
 
 func vpRank(cs []*vcard) int {
@@ -155,9 +155,10 @@ type TCP struct {
 	ante   int64
 	ppBet  int64
 	lines  []string
+	played bool
 }
 
-func newTCP(a *App) Scene { return &TCP{bet: BetSel{10}} }
+func newTCP(a *App) Scene { return &TCP{bet: BetSel{amt: 10}} }
 func (g *TCP) Idle() bool { return g.phase == 0 }
 
 func cardsOf(v []*vcard) []Card {
@@ -197,13 +198,13 @@ func (g *TCP) Frame(a *App) {
 	if len(g.dl) == 3 && g.dl[2].f > 0.9 {
 		otxt(hand3Names[eval3(cardsOf(g.dl))>>16], 880, 180, 26, cWhite, -1)
 	}
-	if g.phase != 0 {
-		chipStack(350, 450, 20, g.ante)
-		txt("Ante", 350, 485, 18, cWhite, 0)
-		if g.ppBet > 0 {
-			chipStack(410, 450, 20, g.ppBet)
-			txt("Pair+", 410, 485, 18, cWhite, 0)
-		}
+	g.bet.at(385, 425, 18, "ANTE")
+	if g.phase != 0 && g.ppBet > 0 {
+		chipPile(385, 525, 18, g.ppBet)
+		txt("PAIR PLUS", 385, 562, 15, rgba(255, 255, 255, 150), 0)
+	}
+	if g.played {
+		chipPile(385, 325, 18, g.ante)
 	}
 	banner(g.msg, 318, 36, g.msgC)
 	for i, l := range g.lines {
@@ -229,7 +230,7 @@ func (g *TCP) Frame(a *App) {
 				g.ppBet = g.ante
 			}
 			a.bal -= g.ante + g.ppBet
-			g.pl, g.dl, g.msg, g.lines, g.phase = nil, nil, "", nil, 2
+			g.pl, g.dl, g.msg, g.lines, g.phase, g.played = nil, nil, "", nil, 2, false
 			d := newDeck(1)
 			for i := 0; i < 3; i++ {
 				a.after(0.2, func() { g.pl = append(g.pl, newV(d.draw(), 0, 0, true)) })
@@ -245,7 +246,7 @@ func (g *TCP) Frame(a *App) {
 			g.finish(a, false)
 		} else if a.button("Play "+fmtN(g.ante), 840, 636, 280, 64, true) {
 			a.bal -= g.ante
-			sfx("chip")
+			a.fly(25, 980, 668, 385, 325, 29, 18, 0, func() { g.played = true; sfx("chip") })
 			g.finish(a, true)
 		}
 	}

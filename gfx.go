@@ -662,3 +662,58 @@ func pill(s string, x, y, size float64, bg, fg color.Color) {
 		txt(s, tw/2, h/2, size, fg, 0)
 	})
 }
+
+func chipScaled(x, y, r float64, d int64) {
+	const br = 29.0
+	im := spriteImg(fmt.Sprint("chip|", br, d, true), 2*br+2, 2.2*br+2, func() { chipRaw(br+1, br+1, br, d, true) })
+	k := r / br
+	op := &ebiten.DrawImageOptions{Filter: ebiten.FilterLinear}
+	op.GeoM.Translate(-sprPad-(br+1)*S, -sprPad-(br+1)*S)
+	op.GeoM.Scale(k, k)
+	op.GeoM.Translate(float64(X(x)), float64(Y(y)))
+	scr.DrawImage(im, op)
+}
+
+type pileCol struct {
+	d int64
+	n int
+}
+
+func pileCols(amt int64) []pileCol {
+	var cols []pileCol
+	for _, d := range []int64{500, 100, 25, 5, 1} {
+		if n := int(amt / d); n > 0 {
+			cols = append(cols, pileCol{d, n})
+			amt -= int64(n) * d
+		}
+	}
+	return cols
+}
+
+// chipPile draws amt as side-by-side stacks, one per denomination.
+func chipPile(x, y, r float64, amt int64) {
+	cols := pileCols(amt)
+	sp := 2*r + 3
+	for i, c := range cols {
+		cx := x + (float64(i)-float64(len(cols)-1)/2)*sp
+		for k := 0; k < c.n && k < 14; k++ {
+			chip(cx, y-float64(k)*r*0.24, r, c.d, false)
+		}
+	}
+}
+
+// pileTop is where a chip of denomination d lands on the pile for amt.
+func pileTop(x, y, r float64, amt, d int64) (float64, float64) {
+	cols := pileCols(amt)
+	sp := 2*r + 3
+	for i, c := range cols {
+		if c.d == d {
+			k := c.n - 1
+			if k > 13 {
+				k = 13
+			}
+			return x + (float64(i)-float64(len(cols)-1)/2)*sp, y - float64(k)*r*0.24
+		}
+	}
+	return x, y
+}

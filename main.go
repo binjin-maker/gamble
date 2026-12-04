@@ -46,6 +46,7 @@ type App struct {
 	savedS bool
 	off    *ebiten.Image
 	hook   func(a *App)
+	flies  []*flyChip
 	frames int
 }
 
@@ -67,7 +68,44 @@ func (a *App) runQueue() {
 	}
 }
 
+type flyChip struct {
+	d              int64
+	x0, y0, x1, y1 float64
+	r0, r1         float64
+	t0, dur        float64
+	land           func()
+}
+
+func (a *App) fly(d int64, x0, y0, x1, y1, r0, r1, delay float64, land func()) {
+	dist := math.Hypot(x1-x0, y1-y0)
+	a.flies = append(a.flies, &flyChip{d, x0, y0, x1, y1, r0, r1, a.now + delay, 0.22 + dist/2600, land})
+}
+
+func (a *App) drawFlies() {
+	keep := a.flies[:0]
+	for _, f := range a.flies {
+		t := (a.now - f.t0) / f.dur
+		if t < 0 {
+			keep = append(keep, f)
+			continue
+		}
+		if t >= 1 {
+			if f.land != nil {
+				f.land()
+			}
+			continue
+		}
+		e := t * t * (3 - 2*t)
+		x, y := f.x0+(f.x1-f.x0)*e, f.y0+(f.y1-f.y0)*e-math.Sin(t*math.Pi)*46
+		r := f.r0 + (f.r1-f.r0)*e
+		chipScaled(x, y, r*(1+0.18*math.Sin(t*math.Pi)), f.d)
+		keep = append(keep, f)
+	}
+	a.flies = keep
+}
+
 func (a *App) setScene(s Scene) {
+	a.flies = nil
 	a.q = Queue{}
 	a.scene = s
 }
@@ -149,6 +187,7 @@ func (a *App) Draw(screen *ebiten.Image) {
 		a.mx, a.click = -9999, false
 	}
 	a.scene.Frame(a)
+	a.drawFlies()
 	if broke {
 		a.mx, a.click = smx, sclick
 		rect(-2000, -2000, 6000, 6000, rgba(0, 0, 0, 150))

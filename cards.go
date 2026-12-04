@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"math"
 	"math/rand"
 	"sort"
@@ -212,11 +213,40 @@ func rowLayout(cs []*vcard, cx, y, gap float64) {
 
 // ---- bet selector ----
 
-type BetSel struct{ amt int64 }
+type BetSel struct {
+	amt    int64
+	sx, sy float64
+	r      float64
+	label  string
+	hide   bool
+	shown  int64
+	flying int
+	init   bool
+}
+
+func (b *BetSel) at(x, y, r float64, label string) { b.sx, b.sy, b.r, b.label = x, y, r, label }
 
 func (b *BetSel) ui(a *App, on bool) {
+	if !b.init {
+		b.init = true
+		if b.r == 0 {
+			b.at(190, 520, 20, "BET")
+		}
+		b.shown = b.amt
+	}
 	if b.amt > a.bal && on {
 		b.amt = a.bal
+	}
+	if b.shown > b.amt || b.flying == 0 {
+		b.shown = b.amt
+	}
+	if !b.hide {
+		if b.label != "" {
+			r := b.r + 8
+			sprite(fmt.Sprint("spot|", r), b.sx-r-3, b.sy-r-3, 2*r+6, 2*r+6, func() { ring(r+3, r+3, r, 2.5, rgba(255, 255, 255, 60)) })
+			txt(b.label, b.sx, b.sy+r+13, 15, rgba(255, 255, 255, 150), 0)
+		}
+		chipPile(b.sx, b.sy, b.r, b.shown)
 	}
 	otxt("Bet: "+fmtN(b.amt), 34, 598, 30, cWhite, -1)
 	for i, d := range chipDenoms {
@@ -232,11 +262,24 @@ func (b *BetSel) ui(a *App, on bool) {
 		}
 		if hov && a.click {
 			b.amt += d
-			sfx("chip")
+			b.flying++
+			tx, ty := pileTop(b.sx, b.sy, b.r, b.amt, d)
+			a.fly(d, x, y, tx, ty, 29, b.r, 0, func() {
+				b.flying--
+				b.shown = min(b.shown+d, b.amt)
+				sfx("chip")
+			})
 		}
 	}
 	if a.button("Clear", 372, 640, 96, 46, on && b.amt > 0) {
-		b.amt = 0
+		for i, c := range pileCols(b.shown) {
+			for k, d := range chipDenoms {
+				if d == c.d {
+					a.fly(d, b.sx, b.sy, 62+float64(k)*66, 662, b.r, 29, float64(i)*0.05, nil)
+				}
+			}
+		}
+		b.amt, b.shown, b.flying = 0, 0, 0
 	}
 }
 

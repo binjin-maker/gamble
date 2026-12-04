@@ -11,6 +11,15 @@ import (
 
 type ChipSel struct{ d int64 }
 
+func (c *ChipSel) pos() (float64, float64) {
+	for i, d := range chipDenoms {
+		if d == c.d {
+			return 62 + float64(i)*66, 656
+		}
+	}
+	return 62, 656
+}
+
 func (c *ChipSel) ui(a *App, total int64) {
 	otxt("On table: "+fmtN(total), 34, 598, 30, cWhite, -1)
 	for i, d := range chipDenoms {
@@ -56,10 +65,11 @@ type Roulette struct {
 	msgC     col
 	shown    int
 	tickI    int
+	vis      map[int]int64
 }
 
 func newRoulette(a *App) Scene {
-	return &Roulette{sel: ChipSel{5}, bets: map[int]int64{}, shown: -1}
+	return &Roulette{sel: ChipSel{5}, bets: map[int]int64{}, vis: map[int]int64{}, shown: -1}
 }
 func (g *Roulette) Idle() bool { return !g.spinning && g.total() == 0 }
 
@@ -176,7 +186,10 @@ func (g *Roulette) Frame(a *App) {
 		if g.shown >= 0 && !g.spinning && rlWins(id, g.shown) && int(a.now*3)%2 == 0 {
 			rect(x, y, w, h, rgba(255, 230, 80, 90))
 		}
-		if v := g.bets[id]; v > 0 {
+		if g.vis[id] > g.bets[id] {
+			g.vis[id] = g.bets[id]
+		}
+		if v := g.vis[id]; v > 0 {
 			if id >= 1 && id <= 36 {
 				chipStack(x+w/2, y+h/2-2, 13, v)
 				pill(fmtN(v), x+w/2, y+h-10, 13, rgba(0, 0, 0, 200), cWhite)
@@ -187,10 +200,12 @@ func (g *Roulette) Frame(a *App) {
 		}
 		if hov && a.click {
 			if a.bal >= g.sel.d {
-				a.bal -= g.sel.d
-				g.bets[id] += g.sel.d
+				d := g.sel.d
+				a.bal -= d
+				g.bets[id] += d
 				g.msg = ""
-				sfx("chip")
+				sx, sy := g.sel.pos()
+				a.fly(d, sx, sy, x+w/2, y+h/2, 29, 13, 0, func() { g.vis[id] += d; sfx("chip") })
 			} else {
 				a.say("Not enough buckaroos for that chip")
 			}
@@ -221,10 +236,14 @@ func (g *Roulette) Frame(a *App) {
 	}
 	if a.button("Rebet", 640, 636, 200, 64, open && g.total() == 0 && lt > 0 && lt <= a.bal) {
 		a.bal -= lt
+		n := 0.0
+		sx, sy := g.sel.pos()
 		for k, v := range g.last {
 			g.bets[k] = v
+			x, y, w, h := rlCell(k)
+			a.fly(pileCols(v)[0].d, sx, sy, x+w/2, y+h/2, 29, 13, n*0.05, func() { g.vis[k] = v; sfx("chip") })
+			n++
 		}
-		sfx("chip")
 	}
 	if a.button("Spin", 900, 636, 220, 64, open && g.total() > 0) {
 		g.spinning, g.t0, g.res, g.msg, g.shown = true, a.now, rand.Intn(37), "", -1
@@ -335,6 +354,7 @@ type Craps struct {
 	msg     string
 	msgC    col
 	rot     [2]float64
+	vis     [5]int64
 }
 
 func newCraps(a *App) Scene { return &Craps{sel: ChipSel{5}, d: [2]int{3, 4}} }
@@ -399,19 +419,24 @@ func (g *Craps) Frame(a *App) {
 		if hov {
 			rect(z[0]+3, z[1]+3, z[2]-6, z[3]-6, rgba(255, 255, 255, 40))
 		}
-		if g.bets[i] > 0 {
-			cx := z[0] + z[2] - 46
-			if i >= 3 {
-				cx = z[0] + z[2] - 24
-			}
-			chipStack(cx, z[1]+z[3]/2, 14, g.bets[i])
-			pill(fmtN(g.bets[i]), cx, z[1]+z[3]-11, 13, rgba(0, 0, 0, 200), cWhite)
+		cx := z[0] + z[2] - 46
+		if i >= 3 {
+			cx = z[0] + z[2] - 24
+		}
+		if g.vis[i] > g.bets[i] {
+			g.vis[i] = g.bets[i]
+		}
+		if g.vis[i] > 0 {
+			chipStack(cx, z[1]+z[3]/2, 14, g.vis[i])
+			pill(fmtN(g.vis[i]), cx, z[1]+z[3]-11, 13, rgba(0, 0, 0, 200), cWhite)
 		}
 		if hov && a.click {
 			if a.bal >= g.sel.d {
-				a.bal -= g.sel.d
-				g.bets[i] += g.sel.d
-				sfx("chip")
+				d := g.sel.d
+				a.bal -= d
+				g.bets[i] += d
+				sx, sy := g.sel.pos()
+				a.fly(d, sx, sy, cx, z[1]+z[3]/2, 29, 14, 0, func() { g.vis[i] += d; sfx("chip") })
 			} else {
 				a.say("Not enough buckaroos for that chip")
 			}
@@ -552,7 +577,11 @@ type Keno struct {
 	wag   int64
 }
 
-func newKeno(a *App) Scene { return &Keno{bet: BetSel{5}} }
+func newKeno(a *App) Scene {
+	g := &Keno{bet: BetSel{amt: 5}}
+	g.bet.at(330, 600, 13, "")
+	return g
+}
 func (g *Keno) Idle() bool { return g.phase == 0 }
 
 func (g *Keno) count() (picks, hits int) {
@@ -706,7 +735,7 @@ type Slots struct {
 }
 
 func newSlots(a *App) Scene {
-	g := &Slots{bet: BetSel{5}}
+	g := &Slots{bet: BetSel{amt: 5}}
 	for r := 0; r < 3; r++ {
 		for s, w := range slotW {
 			for i := 0; i < w; i++ {
