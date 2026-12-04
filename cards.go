@@ -235,6 +235,7 @@ type BetSel struct {
 	shown  int64
 	flying int
 	init   bool
+	want   int64
 }
 
 func (b *BetSel) at(x, y, r float64, label string) { b.sx, b.sy, b.r, b.label = x, y, r, label }
@@ -246,9 +247,14 @@ func (b *BetSel) ui(a *App, on bool) {
 			b.at(190, 520, 20, "BET")
 		}
 		b.shown = b.amt
+		b.want = b.amt
 	}
 	if b.amt > a.bal && on {
 		b.amt = a.bal
+	}
+	// after a bust-and-refill, put the usual bet back instead of leaving it at 0
+	if on && b.amt == 0 && b.want > 0 && a.bal > 0 {
+		b.amt = min(b.want, a.bal)
 	}
 	if b.shown > b.amt || b.flying == 0 {
 		b.shown = b.amt
@@ -283,6 +289,7 @@ func (b *BetSel) ui(a *App, on bool) {
 		}
 		if hov && a.click {
 			b.amt += d
+			b.want = b.amt
 			b.flying++
 			tx, ty := pileTop(b.sx, b.sy, b.r, b.amt, d)
 			a.fly(d, x, y, tx, ty, 29, b.r, 0, func() {
@@ -300,7 +307,7 @@ func (b *BetSel) ui(a *App, on bool) {
 				}
 			}
 		}
-		b.amt, b.shown, b.flying = 0, 0, 0
+		b.amt, b.shown, b.flying, b.want = 0, 0, 0, 0
 	}
 }
 
