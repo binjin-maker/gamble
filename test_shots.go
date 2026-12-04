@@ -60,6 +60,20 @@ func setupTest(a *App) {
 			a.clickLatch = true
 		case "wait":
 			until = a.now + num(1)
+		case "icon":
+			im := ebiten.NewImage(512, 512)
+			ps, pS, pox, poy := scr, S, OX, OY
+			scr, S, OX, OY = im, 4, 0, 0
+			drawCard(51, 50, 62, 0.74, -0.2, 1, 1)
+			chipRaw(92, 62, 25, 100, false)
+			chipRaw(70, 96, 28, 25, false)
+			chipRaw(96, 98, 28, 5, false)
+			scr, S, OX, OY = ps, pS, pox, poy
+			img := image.NewRGBA(image.Rect(0, 0, 512, 512))
+			im.ReadPixels(img.Pix)
+			fl, _ := os.Create("/tmp/shots/icon512.png")
+			png.Encode(fl, img)
+			fl.Close()
 		case "shot":
 			img := image.NewRGBA(image.Rect(0, 0, w, h))
 			a.off.ReadPixels(img.Pix)
