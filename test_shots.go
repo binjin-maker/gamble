@@ -51,6 +51,10 @@ func setupTest(a *App) {
 			a.setScene(a.menu.items[int(num(1))].mk(a))
 		case "shop":
 			a.setScene(&Shop{})
+		case "fx":
+			a.fx = int(num(1))
+		case "tab":
+			a.scene.(*Shop).tab = 1
 		case "menu":
 			a.setScene(a.menu)
 		case "bal":

@@ -101,7 +101,7 @@ func (g *BJPlus) deal(a *App) {
 		s.bet = min(s.stack, []int64{5, 10, 10, 15, 25, 25, 50}[rand.Intn(7)])
 		s.stack -= s.bet
 		s.shown = 0
-		a.fly(pileCols(s.bet)[0].d, s.x, 490, s.x, 312, 20, 15, float64(i)*0.12, func() { s.shown = s.bet; sfx("chip") })
+		a.fly(pileCols(s.bet)[0].d, s.x, 490, s.x, 312, 20, 15, float64(i)*0.12, func() { s.shown = s.bet; sfx("chip") }).noFx = true
 	}
 	a.after(0.5, func() {})
 	for r := 0; r < 2; r++ {

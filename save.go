@@ -7,11 +7,13 @@ import (
 )
 
 type saveData struct {
-	Bal   int64    `json:"buckaroos"`
-	Sound bool     `json:"sound"`
-	Seen  []string `json:"seen"`
-	Skin  int      `json:"skin"`
-	Owned []int    `json:"owned"`
+	Bal     int64    `json:"buckaroos"`
+	Sound   bool     `json:"sound"`
+	Seen    []string `json:"seen"`
+	Skin    int      `json:"skin"`
+	Owned   []int    `json:"owned"`
+	Fx      int      `json:"fx"`
+	OwnedFx []int    `json:"owned_fx"`
 }
 
 func savePath() string {
@@ -39,6 +41,14 @@ func (a *App) load() {
 			if a.owned[s.Skin] {
 				a.skin = s.Skin
 			}
+			for _, k := range s.OwnedFx {
+				if k >= 0 && k < len(effects) {
+					a.ownedFx[k] = true
+				}
+			}
+			if a.ownedFx[s.Fx] {
+				a.fx = s.Fx
+			}
 		}
 	}
 	a.savedB, a.savedS = a.bal, a.sound
@@ -59,6 +69,10 @@ func (a *App) save() {
 	for k := range a.owned {
 		owned = append(owned, k)
 	}
-	b, _ := json.Marshal(saveData{a.bal, a.sound, seen, a.skin, owned})
+	var ofx []int
+	for k := range a.ownedFx {
+		ofx = append(ofx, k)
+	}
+	b, _ := json.Marshal(saveData{a.bal, a.sound, seen, a.skin, owned, a.fx, ofx})
 	os.WriteFile(p, b, 0o644)
 }

@@ -165,6 +165,7 @@ type vcard struct {
 	dim    bool
 	lift   float64
 	skin   int
+	house  bool
 }
 
 const deckX, deckY = 640.0, -140.0
@@ -177,13 +178,18 @@ func newV(c Card, tx, ty float64, up bool) *vcard {
 // house deals a card in the classic deck (dealer and bots don't wear your skin).
 func house(v *vcard) *vcard {
 	v.skin = 0
+	v.house = true
 	return v
 }
 
 func (v *vcard) draw(a *App) {
 	k := math.Min(1, a.dt*14)
+	ox, oy := v.x, v.y
 	v.x += (v.tx - v.x) * k
 	v.y += (v.ty - v.y) * k
+	if !v.house && a.fx != 0 && v.ty != 0 && math.Hypot(v.x-ox, v.y-oy) > 4 {
+		a.trail(ox, oy-v.lift, v.x, v.y-v.lift)
+	}
 	if v.up && v.f < 1 {
 		v.f = math.Min(1, v.f+a.dt*6)
 	} else if !v.up && v.f > 0 {

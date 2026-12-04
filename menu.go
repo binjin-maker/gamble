@@ -75,7 +75,7 @@ func (m *Menu) Frame(a *App) {
 	otxt("GAMBLR", 640, 50, 62, cGold, 0)
 	txt("no stakes  ·  just buckaroos", 640, 94, 18, rgba(255, 255, 255, 170), 0)
 	a.topBarMenu()
-	if a.button("Card Skins", 22, 20, 180, 52, true) {
+	if a.button("Shop", 22, 20, 150, 52, true) {
 		a.setScene(&Shop{})
 		return
 	}

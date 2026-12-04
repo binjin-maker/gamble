@@ -54,6 +54,9 @@ type App struct {
 	quit     bool
 	skin     int
 	owned    map[int]bool
+	fx       int
+	ownedFx  map[int]bool
+	parts    []part
 	frames   int
 }
 
@@ -77,15 +80,19 @@ func (a *App) runQueue() {
 
 type flyChip struct {
 	d              int64
+	px, py         float64
+	noFx           bool
 	x0, y0, x1, y1 float64
 	r0, r1         float64
 	t0, dur        float64
 	land           func()
 }
 
-func (a *App) fly(d int64, x0, y0, x1, y1, r0, r1, delay float64, land func()) {
+func (a *App) fly(d int64, x0, y0, x1, y1, r0, r1, delay float64, land func()) *flyChip {
 	dist := math.Hypot(x1-x0, y1-y0)
-	a.flies = append(a.flies, &flyChip{d, x0, y0, x1, y1, r0, r1, a.now + delay, 0.22 + dist/2600, land})
+	f := &flyChip{d: d, px: x0, py: y0, x0: x0, y0: y0, x1: x1, y1: y1, r0: r0, r1: r1, t0: a.now + delay, dur: 0.22 + dist/2600, land: land}
+	a.flies = append(a.flies, f)
+	return f
 }
 
 func (a *App) drawFlies() {
@@ -105,6 +112,10 @@ func (a *App) drawFlies() {
 		e := t * t * (3 - 2*t)
 		x, y := f.x0+(f.x1-f.x0)*e, f.y0+(f.y1-f.y0)*e-math.Sin(t*math.Pi)*46
 		r := f.r0 + (f.r1-f.r0)*e
+		if !f.noFx {
+			a.trail(f.px, f.py, x, y)
+		}
+		f.px, f.py = x, y
 		chipScaled(x, y, r*(1+0.18*math.Sin(t*math.Pi)), f.d)
 		keep = append(keep, f)
 	}
@@ -113,6 +124,7 @@ func (a *App) drawFlies() {
 
 func (a *App) setScene(s Scene) {
 	a.helpOpen, a.confirm = "", false
+	a.parts = nil
 	a.flies = nil
 	a.q = Queue{}
 	a.scene = s
@@ -210,6 +222,7 @@ func (a *App) Draw(screen *ebiten.Image) {
 	}
 	a.scene.Frame(a)
 	a.drawFlies()
+	a.drawParts()
 	if modal {
 		a.mx, a.click = smx, sclick
 	}
@@ -310,7 +323,7 @@ func (a *App) barRaw(title string, showHome, hv, hs bool) {
 
 func main() {
 	initGfx()
-	a := &App{bal: 500, sound: true, last: time.Now(), seen: map[string]bool{}, owned: map[int]bool{0: true}}
+	a := &App{bal: 500, sound: true, last: time.Now(), seen: map[string]bool{}, owned: map[int]bool{0: true}, ownedFx: map[int]bool{0: true, 1: true}}
 	a.load()
 	soundOn = func() bool { return a.sound }
 	curSkin = a.skin
