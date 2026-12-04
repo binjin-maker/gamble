@@ -53,6 +53,7 @@ type App struct {
 	quitAsk  bool
 	quit     bool
 	updT     float64
+	broke    brokeState
 	skin     int
 	owned    map[int]bool
 	fx       int
@@ -233,14 +234,23 @@ func (a *App) Draw(screen *ebiten.Image) {
 	} else if a.confirm {
 		a.drawConfirm()
 	} else if broke {
+		if a.broke.line == nil {
+			a.broke.next()
+		}
+		h := 210 + float64(len(a.broke.line))*30
+		y := (H - h) / 2
 		rect(-2000, -2000, 6000, 6000, rgba(0, 0, 0, 150))
-		rrect(340, 220, 600, 280, 20, rgb(20, 60, 28))
-		rrectS(340, 220, 600, 280, 20, 4, cGold)
-		otxt("Busted!", 640, 280, 56, cGold, 0)
-		txt("No stakes here. The house spots you", 640, 345, 24, cWhite, 0)
-		txt("another 500 buckaroos.", 640, 375, 24, cWhite, 0)
-		if a.button("Thanks!", 540, 415, 200, 60, true) {
+		spriteAbs(fmt.Sprint("broke|", a.broke.line), 334, y-6, 612, h+12, func() {
+			rrect(340, y, 600, h, 20, rgb(20, 60, 28))
+			rrectS(340, y, 600, h, 20, 4, cGold)
+			otxtRaw("Busted!", 640, y+56, 54, cGold, 0)
+			for i, l := range a.broke.line {
+				txt(l, 640, y+116+float64(i)*30, 22, cWhite, 0)
+			}
+		})
+		if a.button(a.broke.btn, 520, y+h-84, 240, 58, true) {
 			a.bal = 500
+			a.broke.line = nil
 			sfx("chip")
 		}
 	}
