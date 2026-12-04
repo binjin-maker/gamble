@@ -104,11 +104,20 @@ func (a *App) drawHelp() {
 }
 
 func (a *App) drawConfirm() {
-	y := modalPanel("leave", 250, "Leave the table?", []string{"You're in the middle of a game.", "If you leave now you lose your current bet."})
+	title, key, leave := "Leave the table?", "leave", "Leave"
+	if a.quitAsk {
+		title, key, leave = "Quit Gamblr?", "quit", "Quit"
+	}
+	y := modalPanel(key, 250, title, []string{"You're in the middle of a game.", "If you leave now you lose your current bet."})
 	if a.button("Stay", 420, y+170, 200, 58, true) {
+		a.confirm, a.quitAsk = false, false
+	} else if a.button(leave, 660, y+170, 200, 58, true) {
 		a.confirm = false
-	} else if a.button("Leave", 660, y+170, 200, 58, true) {
-		a.confirm = false
+		if a.quitAsk {
+			a.save()
+			a.quit = true
+			return
+		}
 		a.setScene(a.menu)
 	}
 }
@@ -117,7 +126,7 @@ func (a *App) tryLeave() bool {
 	if a.scene.Idle() && !a.busy() {
 		return true
 	}
-	a.confirm = true
+	a.confirm, a.quitAsk = true, false
 	return false
 }
 

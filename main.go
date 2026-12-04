@@ -50,6 +50,8 @@ type App struct {
 	seen     map[string]bool
 	helpOpen string
 	confirm  bool
+	quitAsk  bool
+	quit     bool
 	frames   int
 }
 
@@ -120,6 +122,15 @@ func (a *App) win(n int64) {
 }
 
 func (a *App) Update() error {
+	if a.quit {
+		return ebiten.Termination
+	}
+	if ebiten.IsWindowBeingClosed() {
+		if a.scene.Idle() && !a.busy() {
+			return ebiten.Termination
+		}
+		a.confirm, a.quitAsk, a.helpOpen = true, true, ""
+	}
 	if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
 		a.clickLatch = true
 	}
@@ -132,7 +143,7 @@ func (a *App) Update() error {
 		} else if a.helpOpen != "" {
 			a.helpOpen = ""
 		} else if a.confirm {
-			a.confirm = false
+			a.confirm, a.quitAsk = false, false
 		} else if a.scene != Scene(a.menu) && a.tryLeave() {
 			a.setScene(a.menu)
 		}
@@ -305,6 +316,7 @@ func main() {
 	go checkUpdate()
 	ebiten.SetWindowSize(1280, 720)
 	ebiten.SetWindowTitle("Gamblr")
+	ebiten.SetWindowClosingHandled(true)
 	ebiten.SetWindowResizingMode(ebiten.WindowResizingModeEnabled)
 	ebiten.SetWindowIcon(appIcons())
 	setupTest(a)
