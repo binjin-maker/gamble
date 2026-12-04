@@ -251,14 +251,22 @@ func (b *BetSel) ui(a *App, on bool) {
 	otxt("Bet: "+fmtN(b.amt), 34, 598, 30, cWhite, -1)
 	for i, d := range chipDenoms {
 		x, y := 62+float64(i)*66, 662.0
-		ok := on && a.bal-b.amt >= d
+		afford := a.bal-b.amt >= d
+		if !on {
+			afford = a.bal >= d
+		}
+		ok := on && afford
 		hov := ok && math.Hypot(a.mx-x, a.my-y) < 30
 		if hov {
 			y -= 4
 		}
-		chip(x, y, 29, d, true)
-		if !ok {
-			sprite("chipdim", x-32, y-32, 64, 64, func() { circle(32, 32, 30, rgba(0, 40, 10, 150)) })
+		if !afford {
+			chipGrey(x, y, 29, d)
+		} else {
+			chip(x, y, 29, d, true)
+			if !on {
+				sprite("chipdim", x-32, y-32, 64, 64, func() { circle(32, 32, 30, rgba(0, 40, 10, 150)) })
+			}
 		}
 		if hov && a.click {
 			b.amt += d

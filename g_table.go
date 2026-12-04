@@ -22,8 +22,19 @@ func (c *ChipSel) pos() (float64, float64) {
 
 func (c *ChipSel) ui(a *App, total int64) {
 	otxt("On table: "+fmtN(total), 34, 598, 30, cWhite, -1)
+	if c.d > a.bal {
+		for _, d := range chipDenoms {
+			if d <= a.bal || d == 1 {
+				c.d = d
+			}
+		}
+	}
 	for i, d := range chipDenoms {
 		x, y := 62+float64(i)*66, 662.0
+		if d > a.bal {
+			chipGrey(x, y, 29, d)
+			continue
+		}
 		hov := math.Hypot(a.mx-x, a.my-y) < 30
 		if d == c.d {
 			y -= 6

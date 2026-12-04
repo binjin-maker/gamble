@@ -400,15 +400,25 @@ func chip(x, y, r float64, d int64, label bool) {
 }
 
 func chipRaw(x, y, r float64, d int64, label bool) {
-	c := chipCol(d)
+	chipDraw(x, y, r, d, label, chipCol(d), cWhite, rgb(20, 20, 20))
+}
+
+// chipGrey is the "can't afford it" look.
+func chipGrey(x, y, r float64, d int64) {
+	sprite(fmt.Sprint("chipg|", r, d), x-r-1, y-r-1, 2*r+2, 2.2*r+2, func() {
+		chipDraw(r+1, r+1, r, d, true, rgb(92, 96, 92), rgb(150, 154, 150), rgb(105, 105, 105))
+	})
+}
+
+func chipDraw(x, y, r float64, d int64, label bool, c, light, ink col) {
 	circle(x, y+r*0.1, r, rgba(0, 0, 0, 90))
 	circle(x, y, r, c)
 	for i := 0; i < 6; i++ {
 		a := float64(i) * math.Pi / 3
-		line(x+r*0.74*math.Cos(a), y+r*0.74*math.Sin(a), x+r*0.97*math.Cos(a), y+r*0.97*math.Sin(a), r*0.3, cWhite)
+		line(x+r*0.74*math.Cos(a), y+r*0.74*math.Sin(a), x+r*0.97*math.Cos(a), y+r*0.97*math.Sin(a), r*0.3, light)
 	}
 	ring(x, y, r*0.98, r*0.05, rgba(0, 0, 0, 120))
-	circle(x, y, r*0.66, cWhite)
+	circle(x, y, r*0.66, light)
 	ring(x, y, r*0.6, r*0.07, c)
 	if label {
 		s := fmt.Sprint(d)
@@ -416,7 +426,7 @@ func chipRaw(x, y, r float64, d int64, label bool) {
 		if len(s) > 2 {
 			sz = r * 0.5
 		}
-		txt(s, x, y, sz, rgb(20, 20, 20), 0)
+		txt(s, x, y, sz, ink, 0)
 	}
 }
 
