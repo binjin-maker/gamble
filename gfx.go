@@ -469,23 +469,27 @@ func (a *App) button(label string, x, y, w, h float64, on bool) bool {
 }
 
 func buttonRaw(label string, w, h float64, on, hov bool) {
-	x, y := 0.0, 0.0
-	rrect(x, y+4, w, h, 12, rgba(0, 0, 0, 110))
-	top, bot := rgb(52, 52, 52), rgb(8, 8, 8)
+	r := math.Min(12, h*0.28)
+	rrect(0, 4, w, h, r, rgba(0, 0, 0, 110))
+	edge, body := rgb(70, 70, 70), rgb(14, 14, 14)
 	if hov {
-		top, bot = rgb(86, 86, 86), rgb(30, 30, 30)
+		edge, body = rgb(255, 210, 40), rgb(44, 44, 44)
 	}
-	rrect(x, y, w, h, 12, top)
-	rrect(x+2, y+h*0.36, w-4, h*0.64-2, 10, bot)
+	if !on {
+		edge = rgb(45, 45, 45)
+	}
+	rrect(0, 0, w, h, r, edge)
+	rrect(2, 2, w-4, h-4, r-2, body)
+	rrect(5, 4, w-10, h*0.4, r-3, rgba(255, 255, 255, 16))
 	tc := cWhite
 	if !on {
-		tc = rgb(110, 110, 110)
+		tc = rgb(105, 105, 105)
 	}
-	sz := h * 0.48
-	if tw := txtW(label, sz); tw > w-20 {
-		sz *= (w - 20) / tw
+	sz := h * 0.46
+	if tw := txtW(label, sz); tw > w-24 {
+		sz *= (w - 24) / tw
 	}
-	otxtRaw(label, x+w/2, y+h/2+h*0.04, sz, tc, 0)
+	otxtRaw(label, w/2, h/2, sz, tc, 0)
 }
 
 func plaque(x, y, w float64, amount string, name string, you bool) {

@@ -315,12 +315,18 @@ func (g *HiLo) Frame(a *App) {
 			if k == 0 {
 				return 0
 			}
-			return 0.97 * 12 / float64(k)
+			return math.Max(1, 0.97*12/float64(k))
 		}
 		hi, lo := mul(12-r), mul(r)
-		if a.button(fmt.Sprintf("Lower  x%.2f", lo), 500, 636, 230, 64, ok && lo > 0) {
+		lbl := func(n string, m float64) string {
+			if m == 0 {
+				return n
+			}
+			return fmt.Sprintf("%s  x%.2f", n, m)
+		}
+		if a.button(lbl("Lower", lo), 500, 636, 230, 64, ok && lo > 0) {
 			g.guess(a, false, lo)
-		} else if a.button(fmt.Sprintf("Higher  x%.2f", hi), 745, 636, 230, 64, ok && hi > 0) {
+		} else if a.button(lbl("Higher", hi), 745, 636, 230, 64, ok && hi > 0) {
 			g.guess(a, true, hi)
 		} else if a.button("Cash Out "+fmtN(int64(g.pot)), 990, 636, 260, 64, ok && g.wins > 0) {
 			ret := int64(g.pot)
