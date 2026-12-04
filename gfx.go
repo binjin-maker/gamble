@@ -231,10 +231,15 @@ func fmtN(n int64) string {
 // ---- suits ----
 
 func suitPath(suit int, cx, cy, size float64) *vector.Path {
+	return suitPathEx(suit, cx, cy, size, true)
+}
+
+func suitPathEx(suit int, cx, cy, size float64, withStem bool) *vector.Path {
 	p := &vector.Path{}
 	px := func(x float64) float32 { return X(cx + x*size) }
 	py := func(y float64) float32 { return Y(cy + y*size) }
-	heart := func(fy func(float64) float32) {
+	heart := func(m float64, fy func(float64) float32) {
+		px := func(x float64) float32 { return px(x * m) }
 		p.MoveTo(px(0), fy(0.5))
 		p.CubicTo(px(-0.15), fy(0.35), px(-0.55), fy(0.1), px(-0.55), fy(-0.2))
 		p.CubicTo(px(-0.55), fy(-0.42), px(-0.4), fy(-0.5), px(-0.28), fy(-0.5))
@@ -245,6 +250,9 @@ func suitPath(suit int, cx, cy, size float64) *vector.Path {
 		p.Close()
 	}
 	stem := func() {
+		if !withStem {
+			return
+		}
 		p.MoveTo(px(-0.035), py(0.05))
 		p.LineTo(px(0.035), py(0.05))
 		p.LineTo(px(0.06), py(0.4))
@@ -272,9 +280,13 @@ func suitPath(suit int, cx, cy, size float64) *vector.Path {
 		p.LineTo(px(-0.4), py(0))
 		p.Close()
 	case 2:
-		heart(py)
+		heart(1, py)
 	case 3: // spades
-		heart(func(y float64) float32 { return py(-y*0.78 - 0.11) })
+		heart(-1, func(y float64) float32 { return py(-y*0.78 - 0.11) })
+		p.MoveTo(px(0), py(0.02))
+		p.LineTo(px(0.13), py(0.27))
+		p.LineTo(px(-0.13), py(0.27))
+		p.Close()
 		stem()
 	}
 	return p
@@ -378,7 +390,7 @@ func renderIce(id int, k Skin) {
 	fillP(suitPath(s, 82, 29, 34), c)
 	fillP(suitPath(s, 55, 105, 76), rgb(255, 255, 255))
 	fillP(suitPath(s, 55, 104, 70), c)
-	fillP(suitPath(s, 51, 98, 40), hi)
+	fillP(suitPathEx(s, 53, 99, 40, false), hi)
 	cardMask()
 }
 
