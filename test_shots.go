@@ -55,6 +55,10 @@ func setupTest(a *App) {
 			a.fx = int(num(1))
 		case "tab":
 			a.scene.(*Shop).tab = 1
+		case "seenall":
+			for k := range helpText {
+				a.seen[k] = true
+			}
 		case "menu":
 			a.setScene(a.menu)
 		case "bal":

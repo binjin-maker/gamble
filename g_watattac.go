@@ -21,6 +21,7 @@ type wtSeat struct {
 	say    string
 	sayT   float64
 	won    int64
+	big    map[*vcard]bool // your aces set to -11 (otherwise -1)
 }
 
 type Watattac struct {
@@ -92,7 +93,25 @@ func iabs(v int) int {
 	return v
 }
 
-func (g *Watattac) total(i int) int { return wtTotal(cardsOf(g.s[i].cs), g.mid.c) }
+// total is auto-picked for bots; yours follows the -1 / -11 toggles on your aces.
+func (g *Watattac) total(i int) int {
+	s := g.s[i]
+	if !s.me {
+		return wtTotal(cardsOf(s.cs), g.mid.c)
+	}
+	t := wtVal(g.mid.c)
+	for _, c := range s.cs {
+		switch {
+		case rankOf(c.c) != 12:
+			t += wtVal(c.c)
+		case s.big[c]:
+			t -= 11
+		default:
+			t--
+		}
+	}
+	return t
+}
 
 func (g *Watattac) speak(a *App, i int, s string) {
 	if !g.s[i].me {
@@ -100,13 +119,18 @@ func (g *Watattac) speak(a *App, i int, s string) {
 	}
 }
 
+// give deals a card; pulled cards (the 3rd onward) land face up for everyone to see.
 func (g *Watattac) give(i int) {
 	s := g.s[i]
-	c := newV(g.deck.draw(), 0, 0, s.me)
+	c := newV(g.deck.draw(), 0, 0, s.me || len(s.cs) >= 2)
 	if !s.me {
 		house(c)
 	}
 	s.cs = append(s.cs, c)
+	if s.me && rankOf(c.c) == 12 && g.mid != nil {
+		t := g.total(0) + 1
+		s.big[c] = iabs(t-11-20) < iabs(t-1-20)
+	}
 }
 
 // put moves chips from a seat into the pot.
@@ -141,7 +165,7 @@ func (g *Watattac) deal(a *App) {
 	g.first = (g.first + 1) % 3
 	g.waiting = true
 	for i, s := range g.s {
-		s.cs, s.stayed, s.folded, s.say, s.won, s.in = nil, false, false, "", 0, 0
+		s.cs, s.stayed, s.folded, s.say, s.won, s.in, s.big = nil, false, false, "", 0, 0, map[*vcard]bool{}
 		if !s.me && s.stack < g.ante {
 			g.speak(a, i, pick("Reloading.", "Buying back in.", "Hold on, more chips."))
 		}
@@ -159,6 +183,14 @@ func (g *Watattac) deal(a *App) {
 		for c = g.deck.draw(); rankOf(c) > 8; c = g.deck.draw() {
 		}
 		g.mid = house(newV(c, 640, 290, true))
+		me := g.s[0]
+		for _, c := range me.cs {
+			if rankOf(c.c) == 12 {
+				me.big[c] = false
+				t := g.total(0) + 1
+				me.big[c] = iabs(t-11-20) < iabs(t-1-20)
+			}
+		}
 	})
 	a.after(0.7, func() {
 		g.waiting = false
@@ -408,9 +440,37 @@ func (g *Watattac) Frame(a *App) {
 			sc, gap, cy = 0.82, 66, s.y-74
 		}
 		rowLayout(s.cs, s.x, cy, gap)
-		for _, c := range s.cs {
+		for k, c := range s.cs {
 			c.sc = sc
 			c.draw(a)
+			if !s.me {
+				continue
+			}
+			if g.phase == 1 && len(s.cs) > 2 {
+				lbl := "hidden"
+				if k >= 2 {
+					lbl = "face up"
+				}
+				txt(lbl, c.tx, cy-73, 13, rgba(255, 255, 255, 150), 0)
+			}
+			if rankOf(c.c) == 12 && g.mid != nil && c.f > 0.9 {
+				for j, l := range []string{"-1", "-11"} {
+					bx := c.x - 37 + float64(j)*37
+					on := s.big[c] == (j == 1)
+					bg, fg := rgba(0, 0, 0, 200), col(cWhite)
+					if on {
+						bg, fg = cGold, cBlack
+					}
+					sprite(fmt.Sprint("acetog|", l, on), bx, c.y+26, 37, 28, func() {
+						rrect(1, 1, 35, 26, 7, bg)
+						txt(l, 18.5, 14, 16, fg, 0)
+					})
+					if g.phase == 1 && !s.folded && a.click && a.hot(bx, c.y+26, 37, 28) {
+						s.big[c] = j == 1
+						sfx("click")
+					}
+				}
+			}
 		}
 		w := 150.0
 		if s.me {

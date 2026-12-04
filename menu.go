@@ -43,6 +43,7 @@ func newMenu() *Menu {
 			mc(52, x+50, y, 0.12)
 			otxtRaw("20", x, y+22, 30, cGold, 0)
 		}},
+		{"Crazy 8s", newCrazy8, func(x, y float64) { mc(32, x-36, y, -0.16); mc(45, x, y-5, 0); mc(19, x+36, y, 0.16) }},
 		{"Roulette", newRoulette, func(x, y float64) {
 			circle(x, y, 40, rgb(92, 52, 20))
 			for i := 0; i < 12; i++ {

@@ -165,6 +165,11 @@ func TestWatattac(t *testing.T) {
 			}
 			if g.phase == 1 && g.turn == 0 && !g.waiting && !a.busy() {
 				me := g.s[0]
+				for _, c := range me.cs {
+					if rankOf(c.c) == 12 && rand.Intn(3) == 0 {
+						me.big[c] = !me.big[c]
+					}
+				}
 				if g.owe(0) > a.bal {
 					t.Fatalf("hand %d: owe %d > bal %d", hand, g.owe(0), a.bal)
 				}
@@ -202,4 +207,62 @@ func TestWatattac(t *testing.T) {
 		}
 	}
 	t.Logf("folds %d raises %d splits %d", folds, raises, splits)
+}
+
+func TestCrazy8(t *testing.T) {
+	a := &App{bal: 500, hook: func(*App) {}, seen: map[string]bool{}, owned: map[int]bool{0: true}, ownedFx: map[int]bool{0: true}}
+	g := newCrazy8(a).(*Crazy8)
+	wins, stuck := 0, 0
+	for hand := 0; hand < 1500; hand++ {
+		g.bet.amt = []int64{1, 5, 10, 25}[rand.Intn(4)]
+		if a.bal < g.bet.amt {
+			a.bal = 500
+		}
+		g.voided, g.rebuys = 0, 0
+		before := a.bal + g.s[1].stack + g.s[2].stack
+		g.deal(a)
+		for it := 0; g.phase != 0; it++ {
+			if it > 200000 {
+				t.Fatalf("hand %d stalled turn %d stock %d pile %d", hand, g.turn, len(g.stock), len(g.pile))
+			}
+			a.now += 0.05
+			a.runQueue()
+			a.flies = nil
+			if g.phase == 1 && g.pile != nil {
+				tot := len(g.stock) + len(g.pile)
+				for _, s := range g.s {
+					tot += len(s.cs)
+				}
+				if tot != 52 {
+					t.Fatalf("hand %d: %d cards in play", hand, tot)
+				}
+			}
+			if g.phase == 1 && g.turn == 0 && !g.waiting && !a.busy() {
+				if c := g.pickCard(0); c != nil && rand.Intn(8) != 0 {
+					g.play(a, 0, c, rand.Intn(4))
+				} else if !g.drew {
+					if g.take(0) {
+						g.drew = true
+						g.passes = 0
+					} else {
+						g.pass(a, 0)
+					}
+				} else {
+					g.passes = 0
+					g.next(a, 0.2)
+				}
+			}
+		}
+		if g.s[0].won > 0 {
+			wins++
+		}
+		if len(g.s[0].cs) > 0 && len(g.s[1].cs) > 0 && len(g.s[2].cs) > 0 {
+			stuck++
+		}
+		after := a.bal + g.s[1].stack + g.s[2].stack
+		if after != before+g.rebuys-g.voided {
+			t.Fatalf("hand %d: chips %d -> %d (rebuys %d voided %d)", hand, before, after, g.rebuys, g.voided)
+		}
+	}
+	t.Logf("you won %d of 1500, blocked hands %d", wins, stuck)
 }

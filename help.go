@@ -60,8 +60,16 @@ var helpText = map[string][]string{
 		"On your turn: Pull a card, Stay, Raise the pot, or Fold. No discards, five cards max.",
 		"If someone raises, you have to call it to stay in. Use - and + to size your raise.",
 		"Number cards are face value, J Q K are 10.",
-		"An ace subtracts 1 or 11, whichever lands you closer to 20.",
+		"An ace subtracts 1 or 11. You choose with the -1 / -11 toggle on the card.",
+		"Your first two cards stay hidden. Every card you pull lands face up for all to see.",
 		"Ties split the pot evenly. Any chip that can't be split is voided.",
+	},
+	"Crazy 8s": {
+		"You, Mabel and Duke each ante and get five cards. First to empty their hand takes the pot.",
+		"On your turn, click a card that matches the top card's suit or rank.",
+		"8s are wild: play one any time and pick the suit everyone has to follow.",
+		"Nothing fits? Draw one. You can play it if it fits, otherwise pass.",
+		"If nobody can move, fewest cards wins. Ties split and odd chips are voided.",
 	},
 	"Roulette": {
 		"Pick a chip, then click numbers or outside bets to place it.",
