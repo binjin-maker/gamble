@@ -315,7 +315,85 @@ var skins = []Skin{
 
 var curSkin int
 
+func flake(cx, cy, r, lw float64, c col) {
+	for i := 0; i < 6; i++ {
+		a := float64(i) * math.Pi / 3
+		dx, dy := math.Cos(a), math.Sin(a)
+		line(cx, cy, cx+dx*r, cy+dy*r, lw, c)
+		for _, s := range []float64{-1, 1} {
+			b := a + s*math.Pi/3.2
+			mx, my := cx+dx*r*0.58, cy+dy*r*0.58
+			line(mx, my, mx+math.Cos(b)*r*0.3, my+math.Sin(b)*r*0.3, lw*0.8, c)
+		}
+	}
+	circle(cx, cy, lw*1.1, c)
+}
+
+// shards lays translucent crystal facets over the card area.
+func shards(light, dark col) {
+	poly(light, 1, 1, 70, 1, 1, 88)
+	poly(dark, 109, 30, 109, 120, 52, 153, 40, 153)
+	poly(light, 109, 1, 109, 52, 60, 1)
+	poly(light, 1, 110, 46, 153, 1, 153)
+	poly(dark, 30, 1, 109, 86, 109, 60, 52, 1)
+	line(1, 88, 70, 1, 1, rgba(255, 255, 255, 150))
+	line(40, 153, 109, 30, 1, rgba(255, 255, 255, 130))
+	line(30, 1, 109, 86, 1, rgba(255, 255, 255, 110))
+}
+
+func renderIce(id int, k Skin) {
+	rrect(0, 0, CW, CH, 11, rgb(40, 110, 170))
+	if id == 52 {
+		rrect(1, 1, CW-2, CH-2, 10, cWhite)
+		rrect(5, 5, CW-10, CH-10, 7, rgb(46, 132, 204))
+		shards(rgba(170, 225, 255, 70), rgba(10, 60, 130, 70))
+		rrectS(5, 5, CW-10, CH-10, 7, 2, rgb(190, 235, 255))
+		rrectS(11, 11, CW-22, CH-22, 4, 1.2, rgba(255, 255, 255, 150))
+		flake(55, 77, 34, 4, rgba(10, 60, 130, 120))
+		flake(55, 76, 34, 3, cWhite)
+		for _, p := range [][2]float64{{24, 28}, {86, 28}, {24, 126}, {86, 126}} {
+			flake(p[0], p[1], 9, 1.4, rgba(255, 255, 255, 210))
+		}
+		cardMask()
+		return
+	}
+	rrect(1, 1, CW-2, CH-2, 10, rgb(232, 246, 255))
+	shards(rgba(255, 255, 255, 170), rgba(120, 190, 240, 60))
+	rrectS(2.5, 2.5, CW-5, CH-5, 9, 3, rgb(120, 200, 240))
+	rrectS(6, 6, CW-12, CH-12, 6, 1, rgba(255, 255, 255, 230))
+	flake(90, 134, 11, 1.5, rgba(60, 150, 215, 150))
+	flake(22, 92, 7, 1.2, rgba(60, 150, 215, 110))
+	r, s := id%13, id/13
+	c, hi := rgb(18, 70, 140), rgba(150, 215, 255, 150)
+	if s == 1 || s == 2 {
+		c, hi = rgb(214, 40, 110), rgba(255, 190, 220, 160)
+	}
+	rs := rankStr[r]
+	if r == 8 {
+		txt(rs, 8, 26, 32, c, -1)
+	} else {
+		txt(rs, 11, 26, 36, c, -1)
+	}
+	fillP(suitPath(s, 23, 58, 21), c)
+	fillP(suitPath(s, 82, 29, 34), c)
+	fillP(suitPath(s, 55, 105, 76), rgb(255, 255, 255))
+	fillP(suitPath(s, 55, 104, 70), c)
+	fillP(suitPath(s, 51, 98, 40), hi)
+	cardMask()
+}
+
+// cardMask trims anything drawn outside the rounded card outline.
+func cardMask() {
+	op := pathOp(cWhite)
+	op.Blend = ebiten.BlendDestinationIn
+	vector.FillPath(scr, rrPath(0, 0, CW, CH, 11), nil, op)
+}
+
 func renderCard(id int, k Skin) {
+	if k.name == "Ice" {
+		renderIce(id, k)
+		return
+	}
 	rrect(0, 0, CW, CH, 11, rgba(60, 60, 60, 200))
 	if id == 52 {
 		rrect(1, 1, CW-2, CH-2, 10, k.bord)
@@ -412,7 +490,31 @@ func drawCardS(skin, id int, cx, cy, sc, rot, xs float64, tint float64) {
 		op.ColorScale.Scale(float32(tint), float32(tint), float32(tint), 1)
 	}
 	scr.DrawImage(im, op)
+	if skins[skin].name == "Ice" && xs > 0.6 {
+		st := spriteImg("pstar", 32, 32, func() {
+			poly(cWhite, 16, 0, 19, 13, 32, 16, 19, 19, 16, 32, 13, 19, 0, 16, 13, 13)
+		})
+		for i, p := range [][2]float64{{-36, -56}, {34, -18}, {-24, 46}, {38, 60}, {4, -64}} {
+			tw := math.Sin(iceClock*2.3 + float64(i)*1.9 + cx*0.01)
+			if tw <= 0 {
+				continue
+			}
+			tw = tw * tw * tw
+			o := &ebiten.DrawImageOptions{Filter: ebiten.FilterLinear, Blend: ebiten.BlendLighter}
+			o.GeoM.Translate(-sprPad-16*S, -sprPad-16*S)
+			f := (0.35 + 0.35*tw) * sc
+			o.GeoM.Scale(f, f)
+			o.GeoM.Rotate(iceClock * 0.6)
+			o.GeoM.Translate(p[0]*S*sc*xs, p[1]*S*sc)
+			o.GeoM.Rotate(rot)
+			o.GeoM.Translate(float64(X(cx)), float64(Y(cy)))
+			o.ColorScale.ScaleAlpha(float32(tw))
+			scr.DrawImage(st, o)
+		}
+	}
 }
+
+var iceClock float64
 
 // ---- chips ----
 

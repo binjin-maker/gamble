@@ -67,11 +67,10 @@ func (s *Shop) Frame(a *App) {
 		for i, k := range skins {
 			x, y := 43+float64(i%4)*301, 150+float64(i/4)*262
 			eq := a.skin == i
-			shopTile(fmt.Sprint("shop|", i, eq), x, y, eq, k.name, func() {
-				drawCardS(i, 52, 98, 86, 0.74, -0.12, 1, 1)
-				drawCardS(i, 37, 150, 84, 0.74, 0, 1, 1)
-				drawCardS(i, 51, 204, 86, 0.74, 0.12, 1, 1)
-			})
+			shopTile(fmt.Sprint("shop|", i, eq), x, y, eq, k.name, nil)
+			drawCardS(i, 52, x+94, y+82, 0.74, -0.12, 1, 1)
+			drawCardS(i, 37, x+146, y+80, 0.74, 0, 1, 1)
+			drawCardS(i, 51, x+200, y+82, 0.74, 0.12, 1, 1)
 			if r := a.shopBuy(x, y, a.owned[i], eq, k.price); r > 0 {
 				a.owned[i] = true
 				a.skin, curSkin = i, i

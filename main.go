@@ -201,6 +201,7 @@ func (a *App) Draw(screen *ebiten.Image) {
 	}
 	a.last = t
 	a.now += a.dt
+	iceClock = a.now
 	a.frames++
 
 	if a.hook == nil {
