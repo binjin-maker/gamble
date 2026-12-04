@@ -16,6 +16,12 @@ var helpText = map[string][]string{
 		"Double doubles your bet for exactly one more card. Split splits a pair.",
 		"Blackjack pays 3 to 2. Dealer stands on 17.",
 	},
+	"Blackjack+": {
+		"Blackjack at a full table: Mabel, Duke and Lucky play alongside you.",
+		"Everyone plays their own hand against the same dealer, left to right.",
+		"Hit, Stand or Double on your turn. No splits at this table.",
+		"Blackjack pays 3 to 2. Dealer stands on 17.",
+	},
 	"Video Poker": {
 		"Jacks or Better. Set a bet and Deal to get five cards.",
 		"Click the cards you want to keep, then Draw to replace the rest.",

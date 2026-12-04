@@ -21,6 +21,91 @@ type hePlayer struct {
 	actT          float64
 	score         int
 	won           int64
+	say           string
+	sayT          float64
+}
+
+func pick(opts ...string) string { return opts[rand.Intn(len(opts))] }
+
+func (g *Holdem) speak(a *App, i int, s string) {
+	if i == 0 {
+		return
+	}
+	g.p[i].say, g.p[i].sayT = s, a.now
+}
+
+// react has one random live bot (not `except`) comment after a short beat.
+func (g *Holdem) react(a *App, except int, chance float64, opts ...string) {
+	if rand.Float64() > chance {
+		return
+	}
+	var c []int
+	for i := 1; i < 4; i++ {
+		if i != except && !g.p[i].folded {
+			c = append(c, i)
+		}
+	}
+	if len(c) == 0 {
+		return
+	}
+	i, line, t := c[rand.Intn(len(c))], pick(opts...), a.now+0.7
+	g.pendSay = append(g.pendSay, pendSay{i, line, t})
+}
+
+type pendSay struct {
+	i int
+	s string
+	t float64
+}
+
+// bubble draws a speech bubble whose tail tip is at x,y; dir +1 opens right, -1 left.
+// An empty string draws animated thinking dots (n of 3 lit).
+func bubble(s string, x, y float64, dir int, n int) {
+	w := txtW(s, 19) + 30
+	if s == "" {
+		w = 70
+	}
+	if dir == 0 {
+		sprite(fmt.Sprint("bubd|", s, n), x-w/2-2, y-50, w+4, 54, func() {
+			poly(cWhite, w/2-7, 38, w/2+11, 38, w/2+2, 50)
+			rrect(2, 2, w, 38, 14, cWhite)
+			if s == "" {
+				for k := 0; k < 3; k++ {
+					c := rgb(190, 190, 190)
+					if k < n {
+						c = rgb(40, 40, 40)
+					}
+					circle(2+w/2+float64(k-1)*16, 21, 5, c)
+				}
+			} else {
+				txt(s, 2+w/2, 21, 19, rgb(25, 25, 25), 0)
+			}
+		})
+		return
+	}
+	x0 := x + 12
+	if dir < 0 {
+		x0 = x - 12 - w
+	}
+	sprite(fmt.Sprint("bub|", s, dir, n), x0-14, y-21, w+28, 44, func() {
+		tx := 2.0
+		if dir < 0 {
+			tx = w + 26
+		}
+		poly(cWhite, tx, 21, 14+float64(dir)*0+w/2, 12, 14+w/2, 30)
+		rrect(14, 2, w, 38, 14, cWhite)
+		if s == "" {
+			for k := 0; k < 3; k++ {
+				c := rgb(190, 190, 190)
+				if k < n {
+					c = rgb(40, 40, 40)
+				}
+				circle(14+w/2+float64(k-1)*16, 21, 5, c)
+			}
+		} else {
+			txt(s, 14+w/2, 21, 19, rgb(25, 25, 25), 0)
+		}
+	})
 }
 
 type Holdem struct {
@@ -37,6 +122,8 @@ type Holdem struct {
 	msg      string
 	msgC     col
 	waiting  bool
+	pendSay  []pendSay
+	thinkT   float64
 }
 
 func newHoldem(a *App) Scene {
@@ -73,8 +160,13 @@ func (g *Holdem) start(a *App) {
 	a.q = Queue{}
 	g.p[0].stack = a.bal
 	for i, p := range g.p {
-		if i > 0 && p.stack < heBB*2 {
+		rebuy := i > 0 && p.stack < heBB*2
+		if rebuy {
 			p.stack = 500
+		}
+		p.say = ""
+		if rebuy {
+			g.speak(a, i, pick("Reloading.", "Buying back in.", "One more stack."))
 		}
 		p.cs, p.folded, p.allin, p.acted, p.bet, p.total, p.act, p.won = nil, false, false, false, 0, 0, "", 0
 	}
@@ -88,13 +180,14 @@ func (g *Holdem) start(a *App) {
 	for r := 0; r < 2; r++ {
 		for k := 1; k <= 4; k++ {
 			i := (g.dealer + k) % 4
-			a.after(0.09, func() {
+			a.after(0.17, func() {
 				c := newV(g.deck.draw(), 0, 0, i == 0)
 				g.p[i].cs = append(g.p[i].cs, c)
 			})
 		}
 	}
-	a.after(0.3, func() {
+	g.pendSay = nil
+	a.after(0.6, func() {
 		g.waiting = false
 		g.turn = (bb + 1) % 4
 		g.seek(a, g.turn)
@@ -121,6 +214,9 @@ func (g *Holdem) seek(a *App, from int) {
 		if last == 0 {
 			g.msg, g.msgC = "You win "+fmtN(g.pot)+"!", cGold
 			sfx("win")
+			g.react(a, 0, 0.6, "Take it.", "You got it.", "Fine, yours.")
+		} else {
+			g.speak(a, last, pick("I'll take it.", "Thanks!", "Easy money.", "Mine."))
 		}
 		g.pot = 0
 		g.stage = -1
@@ -177,8 +273,12 @@ func (g *Holdem) nextStage(a *App) {
 	if g.stage == 1 {
 		n = 3
 	}
+	a.after(0.45, func() {})
 	for i := 0; i < n; i++ {
-		a.after(0.22, func() { g.board = append(g.board, newV(g.deck.draw(), 0, 0, true)) })
+		a.after(0.34, func() { g.board = append(g.board, newV(g.deck.draw(), 0, 0, true)) })
+	}
+	if can > 1 {
+		a.after(0.01, func() { g.react(a, -1, 0.3, "Hmm.", "Interesting.", "Okay...", "Huh.") })
 	}
 	if can <= 1 {
 		for _, p := range g.p {
@@ -188,10 +288,10 @@ func (g *Holdem) nextStage(a *App) {
 				}
 			}
 		}
-		a.after(0.9, func() { g.nextStage(a) })
+		a.after(1.2, func() { g.nextStage(a) })
 		return
 	}
-	a.after(0.4, func() {
+	a.after(0.7, func() {
 		g.waiting = false
 		g.seek(a, (g.dealer+1)%4)
 	})
@@ -250,7 +350,7 @@ func (g *Holdem) showdown(a *App) {
 	if left > 0 && best >= 0 {
 		g.p[best].won += left
 	}
-	a.after(0.9, func() {
+	a.after(1.5, func() {
 		topI := 0
 		for i, p := range g.p {
 			if p.won > 0 {
@@ -267,11 +367,14 @@ func (g *Holdem) showdown(a *App) {
 			if net > 0 {
 				g.msg, g.msgC = "You win "+fmtN(w.won)+" with "+hn+"!", cGold
 				a.outcome(net)
+				g.react(a, 0, 1, "Nice hand.", "Lucky.", "Ugh.", "Well played.", "You had it?!")
 			} else {
 				g.msg, g.msgC = "You get "+fmtN(w.won)+" back with "+hn, cWhite
 			}
 		} else {
 			g.msg, g.msgC = w.name+" wins "+fmtN(w.won)+" with "+hn, cWhite
+			g.speak(a, topI, pick("Ship it!", "Read you like a book.", "That's mine.", "Thank you, thank you.", "Pay the lady.", "Gotcha."))
+			g.react(a, topI, 0.6, "Nice hand.", "Ugh.", "Next time.", "Of course.")
 			if !g.p[0].folded {
 				sfx("lose")
 			}
@@ -289,6 +392,10 @@ func (g *Holdem) do(a *App, i int, kind int, to int64) {
 	case 0:
 		p.folded = true
 		p.act = "Fold"
+		g.speak(a, i, pick("I fold.", "Nope.", "Not this one.", "I'm out.", "Too rich for me."))
+		if i == 0 {
+			g.react(a, 0, 0.25, "Smart.", "Good fold.", "Scared?")
+		}
 		for _, c := range p.cs {
 			c.dim = true
 		}
@@ -296,9 +403,17 @@ func (g *Holdem) do(a *App, i int, kind int, to int64) {
 		need := g.curBet - p.bet
 		if need <= 0 {
 			p.act = "Check"
+			g.speak(a, i, pick("Check.", "I'll check.", "Check it.", "Tap tap."))
 		} else {
+			was := p.bet
 			g.put(a, i, need)
-			p.act = "Call"
+			n := fmtN(p.bet - was)
+			p.act = "Call " + n
+			if p.allin {
+				g.speak(a, i, pick("I call. All in!", "All in for "+n+"."))
+			} else {
+				g.speak(a, i, pick("Call "+n+".", "I'll call "+n+".", n+"? Sure.", "I call."))
+			}
 		}
 	case 2:
 		to = max(to, min(g.curBet+g.minRaise, p.bet+p.stack))
@@ -312,7 +427,20 @@ func (g *Holdem) do(a *App, i int, kind int, to int64) {
 		} else {
 			p.act = "Raise to " + fmtN(to)
 		}
+		big := to-g.curBet >= max(g.pot, 60)
+		n := fmtN(to)
+		if g.curBet == 0 {
+			g.speak(a, i, pick("Bet "+n+".", "I'll bet "+n+".", n+"."))
+		} else {
+			g.speak(a, i, pick("Raise to "+n+".", "Make it "+n+".", n+" to play.", "I raise. "+n+"."))
+		}
 		g.put(a, i, to-p.bet)
+		if p.allin {
+			g.speak(a, i, pick("All in! "+n+".", "I'm all in.", "Shoving. "+n+"."))
+			g.react(a, i, 0.7, "Whoa.", "Really?", "Here we go.", "Yikes.")
+		} else if big {
+			g.react(a, i, 0.4, "Big bet.", "Whoa.", "Somebody's got it.", "Hmm.")
+		}
 		if to-g.curBet >= g.minRaise {
 			g.minRaise = to - g.curBet
 		}
@@ -433,6 +561,15 @@ func (g *Holdem) Frame(a *App) {
 	if g.stage == -1 {
 		g.p[0].stack = a.bal
 	}
+	keep := g.pendSay[:0]
+	for _, ps := range g.pendSay {
+		if a.now >= ps.t {
+			g.speak(a, ps.i, ps.s)
+		} else {
+			keep = append(keep, ps)
+		}
+	}
+	g.pendSay = keep
 	// pot
 	potNow := g.pot
 	for _, p := range g.p {
@@ -486,21 +623,38 @@ func (g *Holdem) Frame(a *App) {
 		bx, by := p.x+(640-p.x)*0.28, p.y+(330-p.y)*0.28-40
 		if me {
 			bx, by = 830, 520
+		} else if i == 3 {
+			by = p.y + 8
 		}
 		if p.bet > 0 {
 			chipStack(bx, by, 15, p.bet)
 			otxt(fmtN(p.bet), bx, by+28, 18, cWhite, 0)
 		}
-		if p.act != "" && (a.now-p.actT < 1.6 || p.folded || p.allin) && g.stage >= 0 && g.stage < 4 {
-			ay := py + 92
-			if me {
-				ay = py - 172
+		if p.act != "" && g.stage >= 0 && g.stage < 4 {
+			if me && (a.now-p.actT < 2.2 || p.folded || p.allin) {
+				pill(p.act, p.x, py-172, 20, rgba(0, 0, 0, 170), cGold)
+			} else if !me && (p.folded || p.allin) {
+				lbl := "Folded"
+				if p.allin && !p.folded {
+					lbl = "ALL IN"
+				}
+				pill(lbl, p.x, p.y-26, 17, rgba(0, 0, 0, 190), cGold)
 			}
-			pill(p.act, p.x, ay, 20, rgba(0, 0, 0, 170), cGold)
+		}
+		if !me {
+			dir, bx := 1, p.x+72
+			if p.x > 640 {
+				dir, bx = -1, p.x-72
+			}
+			if p.say != "" && a.now-p.sayT < 2.8 {
+				bubble(p.say, bx, p.y-62, dir, 0)
+			} else if g.stage >= 0 && g.stage < 4 && g.turn == i && !g.waiting {
+				bubble("", bx, p.y-62, dir, 1+int(a.now*2.5)%3)
+			}
 		}
 		if g.stage == 4 || (g.stage == -1 && p.won > 0) {
 			if !p.folded && len(p.cs) == 2 && p.cs[0].up && len(g.board) == 5 {
-				ay := py + 92
+				ay := p.y - 26
 				if me {
 					ay = py - 172
 				}
@@ -513,7 +667,7 @@ func (g *Holdem) Frame(a *App) {
 			}
 		}
 	}
-	banner(g.msg, 140, 32, g.msgC)
+	banner(g.msg, 106, 28, g.msgC)
 
 	if g.stage == -1 {
 		if a.button("Deal", 530, 640, 220, 60, !a.busy() && a.bal > 0) {
@@ -527,9 +681,12 @@ func (g *Holdem) Frame(a *App) {
 	if g.turn != 0 {
 		if !a.busy() {
 			i := g.turn
-			d := 0.75
+			d := 1.3 + rand.Float64()*1.4
+			if need := g.curBet - g.p[i].bet; need > 0 && need*3 > g.pot {
+				d += 0.5 + rand.Float64()*1.2
+			}
 			if g.p[0].folded {
-				d = 0.35
+				d = 0.7 + rand.Float64()*0.6
 			}
 			a.after(d, func() {
 				if g.stage >= 0 && g.stage <= 3 && g.turn == i && !g.waiting {

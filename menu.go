@@ -18,6 +18,11 @@ func newMenu() *Menu {
 	return &Menu{items: []menuItem{
 		{"Texas Hold'em", newHoldem, func(x, y float64) { mc(51, x-18, y, -0.14); mc(50, x+18, y, 0.14) }},
 		{"Blackjack", newBJ, func(x, y float64) { mc(51, x-20, y, 0); mc(35, x+20, y, 0) }},
+		{"Blackjack+", newBJPlus, func(x, y float64) {
+			mc(51, x-34, y, 0)
+			mc(35, x+6, y, 0)
+			otxtRaw("+", x+62, y-4, 44, cGold, 0)
+		}},
 		{"Video Poker", newVP, func(x, y float64) {
 			for i, c := range []int{47, 48, 49, 50, 51} {
 				mc(c, x+float64(i-2)*30, y, 0)
@@ -71,23 +76,27 @@ func (m *Menu) Frame(a *App) {
 	txt("no stakes  ·  just buckaroos", 640, 94, 18, rgba(255, 255, 255, 170), 0)
 	a.topBarMenu()
 	for i, it := range m.items {
-		x, y := 43+float64(i%4)*301, 122+float64(i/4)*178
-		hov := a.hot(x, y, 290, 164)
+		const tw = 230.0
+		x, y := 43+float64(i%5)*241, 122+float64(i/5)*178
+		if rem := len(m.items) % 5; rem != 0 && i >= len(m.items)-rem {
+			x += float64(5-rem) * 241 / 2
+		}
+		hov := a.hot(x, y, tw, 164)
 		if hov {
 			y -= 4
 		}
-		sprite(fmt.Sprint("tile|", i, hov), x-4, y-4, 298, 178, func() {
+		sprite(fmt.Sprint("tile|", i, hov), x-4, y-4, tw+8, 178, func() {
 			x, y := 4.0, 4.0
-			rrect(x, y+6, 290, 164, 16, rgba(0, 0, 0, 80))
-			rrect(x, y, 290, 164, 16, rgb(12, 74, 30))
+			rrect(x, y+6, tw, 164, 16, rgba(0, 0, 0, 80))
+			rrect(x, y, tw, 164, 16, rgb(12, 74, 30))
 			if hov {
-				rrect(x, y, 290, 164, 16, rgb(20, 100, 42))
-				rrectS(x, y, 290, 164, 16, 3.5, cGold)
+				rrect(x, y, tw, 164, 16, rgb(20, 100, 42))
+				rrectS(x, y, tw, 164, 16, 3.5, cGold)
 			} else {
-				rrectS(x, y, 290, 164, 16, 2, rgba(255, 215, 80, 110))
+				rrectS(x, y, tw, 164, 16, 2, rgba(255, 215, 80, 110))
 			}
-			it.icon(x+145, y+62)
-			otxtRaw(it.name, x+145, y+136, 25, cWhite, 0)
+			it.icon(x+tw/2, y+62)
+			otxtRaw(it.name, x+tw/2, y+136, 22, cWhite, 0)
 		})
 		if hov && a.click {
 			sfx("click")
