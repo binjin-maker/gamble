@@ -1,3 +1,4 @@
 package main
 
-const Version = "1.0.19"
+// Versions roll over at 9: 1.2.9 -> 1.3.0, 1.9.9 -> 2.0.0. Never use a two-digit part.
+const Version = "1.2.0"

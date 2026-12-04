@@ -15,6 +15,6 @@ Go 1.24+:
 
     GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-H=windowsgui -s -w" -o gamblr.ex_ .
 
-To ship an update: bump `version.go` and `version.txt` together, build, push to `main`.
+To ship an update: bump `version.go` and `version.txt` together, build, push to `main`. Version parts are single digits and roll over at 9 (1.2.9 → 1.3.0, 1.9.9 → 2.0.0).
 
 Font: Bree Serif (SIL Open Font License, see `assets/OFL.txt`).
