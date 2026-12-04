@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"math"
 	"math/rand"
 )
 
@@ -17,6 +18,7 @@ type wtSeat struct {
 	me     bool
 	stayed bool
 	folded bool
+	raised bool
 	in     int64
 	say    string
 	sayT   float64
@@ -166,6 +168,7 @@ func (g *Watattac) deal(a *App) {
 	g.waiting = true
 	for i, s := range g.s {
 		s.cs, s.stayed, s.folded, s.say, s.won, s.in, s.big = nil, false, false, "", 0, 0, map[*vcard]bool{}
+		s.raised = false
 		if !s.me && s.stack < g.ante {
 			g.speak(a, i, pick("Reloading.", "Buying back in.", "Hold on, more chips."))
 		}
@@ -266,6 +269,7 @@ func (g *Watattac) fold(a *App, i int) {
 func (g *Watattac) raise(a *App, i int, by int64) {
 	g.put(a, i, g.owe(i)+by, 0)
 	g.raises++
+	g.s[i].raised = true
 	g.next(a, 0.5)
 }
 
@@ -284,6 +288,61 @@ func (g *Watattac) maxRaise(a *App, i int) int64 {
 	return max(0, min(room, g.ante*5))
 }
 
+// winProb estimates seat i's chance of being closest, reading what's on the table:
+// the middle card, everyone's face-up pulls, and who has been raising.
+func (g *Watattac) winProb(i int) float64 {
+	seen := map[Card]bool{g.mid.c: true}
+	for _, c := range g.s[i].cs {
+		seen[c.c] = true
+	}
+	for j, s := range g.s {
+		if j != i && len(s.cs) > 2 {
+			for _, c := range s.cs[2:] {
+				seen[c.c] = true
+			}
+		}
+	}
+	var rest []Card
+	for c := 0; c < 52; c++ {
+		if !seen[c] {
+			rest = append(rest, c)
+		}
+	}
+	mine := iabs(wtTotal(cardsOf(g.s[i].cs), g.mid.c) - 20)
+	const N = 240
+	win := 0.0
+	for it := 0; it < N; it++ {
+		rand.Shuffle(len(rest), func(x, y int) { rest[x], rest[y] = rest[y], rest[x] })
+		k, res := 0, 1.0
+		for j, s := range g.s {
+			if j == i || s.folded || len(s.cs) < 2 {
+				continue
+			}
+			var d int
+			for try := 0; ; try++ {
+				h := []Card{rest[k], rest[k+1]}
+				for _, c := range s.cs[2:] {
+					h = append(h, c.c)
+				}
+				d = iabs(wtTotal(h, g.mid.c) - 20)
+				k += 2
+				// a raiser probably isn't far off, so mostly keep the close hands for them
+				if !s.raised || d <= 2 || try >= 3 || k+2 > len(rest) || rand.Float64() < 0.3 {
+					break
+				}
+			}
+			if d < mine {
+				res = 0
+				break
+			} else if d == mine {
+				res = math.Min(res, 0.5)
+			}
+		}
+		win += res
+	}
+	return win / N
+}
+
 func (g *Watattac) bot(a *App, i int) {
 	s := g.s[i]
 	g.waiting = true
@@ -296,7 +355,8 @@ func (g *Watattac) bot(a *App, i int) {
 		cs := cardsOf(s.cs)
 		d := float64(iabs(wtTotal(cs, g.mid.c) - 20))
 		exp := d
-		if !s.stayed && len(cs) < 5 {
+		canPull := !s.stayed && len(cs) < 5
+		if canPull {
 			exp = 0
 			for r := 0; r < 13; r++ {
 				exp += float64(iabs(wtTotal(append(append([]Card{}, cs...), r), g.mid.c) - 20))
@@ -304,16 +364,28 @@ func (g *Watattac) bot(a *App, i int) {
 			exp /= 13
 		}
 		owe := g.owe(i)
-		q := min(d, exp)
+		p := g.winProb(i)
 		r := rand.Float64()
-		if owe > 0 && q > 2.6+r*2.4 {
-			g.speak(a, i, pick("I fold.", "Too rich for me.", "Nope.", "I'm out."))
-			g.fold(a, i)
-			return
+		if owe > 0 {
+			hope := p
+			if canPull && exp < d {
+				hope += 0.15
+			}
+			if need := float64(owe) / float64(g.pot+owe); hope < need*0.9+(r-0.5)*0.12 {
+				g.speak(a, i, pick("I fold.", "Too rich for me.", "Nope.", "I'm out.", "You've got it. Fold."))
+				g.fold(a, i)
+				return
+			}
 		}
 		if mr := g.maxRaise(a, i); mr >= g.ante && !s.stayed {
-			by := min(mr, g.ante*int64(1+rand.Intn(2)))
-			if (d == 0 && r < 0.75) || (d <= 1 && r < 0.4) || (d <= 2 && r < 0.15) || r < 0.05 {
+			by := g.ante
+			if p > 0.8 {
+				by = g.ante * int64(2+rand.Intn(2))
+			} else if r < 0.4 {
+				by = g.ante * 2
+			}
+			by = min(mr, by)
+			if (p > 0.62 && r < 0.7) || (p > 0.45 && r < 0.2) || r < 0.05 {
 				g.speak(a, i, pick("Raise "+fmtN(by)+".", "I'll bump it "+fmtN(by)+".", fmtN(by)+" more.", "Let's make it interesting. "+fmtN(by)+"."))
 				g.raise(a, i, by)
 				return
@@ -323,10 +395,11 @@ func (g *Watattac) bot(a *App, i int) {
 		if owe > 0 {
 			call = "Call " + fmtN(owe) + ". "
 		}
+		behind := p < 0.3 && d > 0 && exp < d+0.6
 		if s.stayed {
 			g.speak(a, i, pick("Call "+fmtN(owe)+".", "I call.", fmtN(owe)+"? Fine."))
 			g.stay(a, i)
-		} else if d > 0 && exp < d-0.4+rand.Float64()*0.8 {
+		} else if canPull && d > 0 && (behind || exp < d-0.4+rand.Float64()*0.8) {
 			g.speak(a, i, call+pick("Pull.", "I'll pull one.", "One more.", "Card."))
 			g.pull(a, i)
 		} else {
