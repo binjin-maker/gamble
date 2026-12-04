@@ -52,6 +52,7 @@ type App struct {
 	confirm  bool
 	quitAsk  bool
 	quit     bool
+	updT     float64
 	skin     int
 	owned    map[int]bool
 	fx       int
@@ -251,6 +252,16 @@ func (a *App) Draw(screen *ebiten.Image) {
 		w := txtW(a.toast, 24) + 50
 		rrect(640-w/2, 96, w, 44, 22, rgba(0, 0, 0, uint8(200*al)))
 		txt(a.toast, 640, 117, 24, rgba(255, 220, 80, uint8(255*al)), 0)
+	}
+	if _, ready := updStatus(); ready && !modal && a.scene.Idle() && !a.busy() {
+		if a.updT == 0 {
+			a.updT = a.now
+			a.say("Update downloaded - restarting...")
+		} else if a.now-a.updT > 1.6 {
+			a.save()
+			applyUpdate()
+			a.updT = 0
+		}
 	}
 	if a.bal != a.savedB || a.sound != a.savedS {
 		a.save()

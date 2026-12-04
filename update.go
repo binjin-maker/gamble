@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -58,45 +59,81 @@ func cleanupOld() {
 	}
 }
 
+var shaRe = regexp.MustCompile(`([0-9a-f]{40}) refs/heads/main`)
+
+// latestRef asks GitHub's git endpoint for main's commit, which is never CDN-cached.
+// Falls back to "main" (cached up to ~5 min) if that fails.
+func latestRef(cl *http.Client) string {
+	resp, err := cl.Get("https://github.com/binjin-maker/gamble.git/info/refs?service=git-upload-pack")
+	if err != nil {
+		return "main"
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	if m := shaRe.FindSubmatch(b); resp.StatusCode == 200 && m != nil {
+		return string(m[1])
+	}
+	return "main"
+}
+
+// checkUpdate polls for a new build the whole time the game is open.
 func checkUpdate() {
 	if runtime.GOOS != "windows" {
 		return
 	}
 	setUpd("Checking for updates...")
+	last := ""
+	for {
+		if checkOnce(&last) {
+			return
+		}
+		time.Sleep(30 * time.Second)
+	}
+}
+
+func checkOnce(last *string) bool {
 	cl := &http.Client{Timeout: 15 * time.Second}
-	resp, err := cl.Get(fmt.Sprintf("%sversion.txt?t=%d", repoRaw, time.Now().Unix()))
+	ref := latestRef(cl)
+	if ref != "main" && ref == *last {
+		return false
+	}
+	base := "https://raw.githubusercontent.com/binjin-maker/gamble/" + ref + "/"
+	resp, err := cl.Get(fmt.Sprintf("%sversion.txt?t=%d", base, time.Now().Unix()))
 	if err != nil {
-		setUpd("Offline - update check skipped")
-		return
+		setUpd("Offline - will retry")
+		return false
 	}
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, 64))
 	resp.Body.Close()
 	remote := strings.TrimSpace(string(b))
 	if resp.StatusCode != 200 || !verNewer(remote, Version) {
+		if resp.StatusCode == 200 {
+			*last = ref
+		}
 		setUpd("Up to date")
-		return
+		return false
 	}
 	exe, err := os.Executable()
 	if err != nil {
 		setUpd("Update failed")
-		return
+		return false
 	}
 	setUpd("Downloading v" + remote + "...")
 	dl := &http.Client{Timeout: 10 * time.Minute}
-	resp, err = dl.Get(fmt.Sprintf("%sgamblr.ex_?t=%d", repoRaw, time.Now().Unix()))
+	resp, err = dl.Get(fmt.Sprintf("%sgamblr.ex_?t=%d", base, time.Now().Unix()))
 	if err != nil || resp.StatusCode != 200 {
-		setUpd("Update download failed")
-		return
+		setUpd("Update download failed - will retry")
+		return false
 	}
 	defer resp.Body.Close()
 	tmp := exe + ".new"
 	f, err := os.Create(tmp)
 	if err != nil {
 		setUpd("Update failed (can't write next to the exe)")
-		return
+		return true
 	}
 	var got int64
-	buf := make([]byte, 64<<10)
+	buf := make([]byte, 256<<10)
 	head := []byte{}
 	for {
 		n, rerr := resp.Body.Read(buf)
@@ -117,12 +154,13 @@ func checkUpdate() {
 	f.Close()
 	if got < 1<<20 || len(head) < 2 || head[0] != 'M' || head[1] != 'Z' || (resp.ContentLength > 0 && got != resp.ContentLength) {
 		os.Remove(tmp)
-		setUpd("Update download failed")
-		return
+		setUpd("Update download failed - will retry")
+		return false
 	}
 	upd.Lock()
 	upd.status, upd.ready, upd.ver = "Installing v"+remote+"...", tmp, remote
 	upd.Unlock()
+	return true
 }
 
 // applyUpdate swaps the exe and relaunches. Called from the menu when idle.

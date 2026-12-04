@@ -108,14 +108,11 @@ func (m *Menu) Frame(a *App) {
 			return
 		}
 	}
-	st, ready := updStatus()
+	st, _ := updStatus()
 	s := "v" + Version
 	if st != "" {
 		s += "  ·  " + st
 	}
 	txt(s, 43, 690, 16, rgba(255, 255, 255, 150), -1)
 	txt("F11 fullscreen  ·  Esc back to lobby", 1237, 690, 16, rgba(255, 255, 255, 150), 1)
-	if ready {
-		applyUpdate()
-	}
 }
