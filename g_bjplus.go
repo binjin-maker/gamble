@@ -98,10 +98,16 @@ func (g *BJPlus) deal(a *App) {
 			s.stack = 500
 			g.speak(a, i, pick("Reloading.", "Back in.", "One more stack."))
 		}
-		s.bet = min(s.stack, []int64{5, 10, 10, 15, 25, 25, 50}[rand.Intn(7)])
+		opts := []int64{25, 25, 50, 50, 75, 100, 100, 150}
+		if s.wild > 0.1 {
+			opts = []int64{50, 75, 100, 150, 200, 250}
+		}
+		s.bet = min(s.stack, opts[rand.Intn(len(opts))])
 		s.stack -= s.bet
 		s.shown = 0
-		a.fly(pileCols(s.bet)[0].d, s.x, 490, s.x, 312, 20, 15, float64(i)*0.12, func() { s.shown = s.bet; sfx("chip") }).noFx = true
+		for k, c := range pileCols(s.bet) {
+			a.fly(c.d, s.x, 490, s.x, 312, 20, 15, float64(i)*0.12+float64(k)*0.07, func() { s.shown = s.bet; sfx("chip") }).noFx = true
+		}
 	}
 	a.after(0.5, func() {})
 	for r := 0; r < 2; r++ {
@@ -323,7 +329,7 @@ func (g *BJPlus) Frame(a *App) {
 		} else {
 			chipPile(s.x, 312, 15, s.shown)
 			if s.shown > 0 {
-				txt(fmtN(s.shown), s.x+34, 314, 16, cWhite, -1)
+				txt(fmtN(s.shown), s.x+float64(len(pileCols(s.shown)))*17+16, 314, 16, cWhite, -1)
 			}
 		}
 		plaque(s.x, 462, 150, fmtN(stack), s.name, s.me)
@@ -336,7 +342,9 @@ func (g *BJPlus) Frame(a *App) {
 			bubble("", s.x, 290, 0, 1+int(a.now*2.5)%3)
 		}
 	}
-	txt(fmtN(g.bet.amt), 834, 314, 16, cWhite, -1)
+	if g.bet.amt > 0 {
+		txt(fmtN(g.bet.amt), 800, 338, 15, cWhite, 0)
+	}
 	banner(g.msg, 250, 30, g.msgC)
 	idle := g.phase == 0 && !a.busy()
 	g.bet.ui(a, idle)

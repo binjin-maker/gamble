@@ -526,15 +526,21 @@ func (g *Holdem) bot(a *App, i int) {
 	need := min(g.curBet-p.bet, p.stack)
 	r := rand.Float64()
 	size := func(f float64) int64 {
-		v := int64(float64(potNow)*f)/5*5 + g.curBet
+		v := int64(float64(potNow+need)*f)/5*5 + g.curBet
+		if g.stage == 0 {
+			v = max(v, heBB*3+int64(rand.Intn(3))*heBB)
+		}
 		return max(v, g.curBet+g.minRaise)
 	}
+	shove := p.bet + p.stack
 	if need <= 0 {
 		switch {
-		case hu > 0.72 || (hu > 0.6 && r < 0.5):
-			g.do(a, i, 2, size(0.5+r*0.4))
-		case r < 0.07:
-			g.do(a, i, 2, size(0.5))
+		case hu > 0.9 && r < 0.12:
+			g.do(a, i, 2, shove)
+		case hu > 0.62 || (hu > 0.5 && r < 0.5):
+			g.do(a, i, 2, size(0.6+r*0.5))
+		case r < 0.1:
+			g.do(a, i, 2, size(0.7))
 		default:
 			g.do(a, i, 1, 0)
 		}
@@ -542,15 +548,20 @@ func (g *Holdem) bot(a *App, i int) {
 	}
 	odds := float64(need) / float64(potNow+need)
 	big := float64(need) > float64(p.stack)*0.4
+	unraised := g.stage == 0 && g.curBet <= heBB
 	switch {
-	case hu > 0.82 && r < 0.65:
-		g.do(a, i, 2, size(0.7+r*0.5))
+	case hu > 0.9 && r < 0.3:
+		g.do(a, i, 2, shove)
+	case hu > 0.75 && r < 0.7:
+		g.do(a, i, 2, size(0.8+r*0.6))
+	case unraised && hu > 0.56 && r < 0.75:
+		g.do(a, i, 2, size(0.5))
 	case big && hu < 0.6:
 		g.do(a, i, 0, 0)
-	case eq > odds*1.05 || (g.stage == 0 && need <= heBB && hu > 0.45):
+	case eq > odds*1.05 || (g.stage == 0 && need <= heBB*3 && hu > 0.47):
 		g.do(a, i, 1, 0)
-	case r < 0.03:
-		g.do(a, i, 2, size(0.8))
+	case r < 0.05:
+		g.do(a, i, 2, size(0.9))
 	default:
 		g.do(a, i, 0, 0)
 	}

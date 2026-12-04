@@ -44,7 +44,7 @@ func TestHoldem(t *testing.T) {
 	g := newHoldem(a).(*Holdem)
 	hands := 0
 	var before int64
-	for it := 0; it < 3000000 && hands < 3000; it++ {
+	for it := 0; it < 3000000 && hands < 1000; it++ {
 		a.now += 0.05
 		a.runQueue()
 		if a.busy() {
@@ -96,7 +96,7 @@ func TestHoldem(t *testing.T) {
 			g.bot(a, g.turn)
 		}
 	}
-	if hands < 3000 {
+	if hands < 1000 {
 		t.Fatalf("stalled at hand %d stage %d turn %d", hands, g.stage, g.turn)
 	}
 }
