@@ -1,0 +1,108 @@
+package main
+
+import "fmt"
+
+type menuItem struct {
+	name string
+	mk   func(a *App) Scene
+	icon func(x, y float64)
+}
+
+type Menu struct{ items []menuItem }
+
+func (m *Menu) Idle() bool { return true }
+
+func mc(id int, x, y, rot float64) { drawCard(id, x, y, 0.5, rot, 1, 1) }
+
+func newMenu() *Menu {
+	return &Menu{items: []menuItem{
+		{"Texas Hold'em", newHoldem, func(x, y float64) { mc(51, x-18, y, -0.14); mc(50, x+18, y, 0.14) }},
+		{"Blackjack", newBJ, func(x, y float64) { mc(51, x-20, y, 0); mc(35, x+20, y, 0) }},
+		{"Video Poker", newVP, func(x, y float64) {
+			for i, c := range []int{47, 48, 49, 50, 51} {
+				mc(c, x+float64(i-2)*30, y, 0)
+			}
+		}},
+		{"Three Card Poker", newTCP, func(x, y float64) { mc(10, x-34, y, -0.2); mc(23, x, y-4, 0); mc(36, x+34, y, 0.2) }},
+		{"Baccarat", newBac, func(x, y float64) { mc(20, x-44, y, 0); mc(52, x+44, y, 0); otxtRaw("9", x, y, 34, cGold, 0) }},
+		{"Casino War", newWar, func(x, y float64) { mc(37, x-44, y, 0); mc(11, x+44, y, 0); otxtRaw("VS", x, y, 26, cWhite, 0) }},
+		{"Hi-Lo", newHiLo, func(x, y float64) {
+			mc(31, x, y, 0)
+			poly(cGold, x+48, y-6, x+78, y-6, x+63, y-30)
+			poly(rgb(255, 120, 120), x-48, y+6, x-78, y+6, x-63, y+30)
+		}},
+		{"Red Dog", newRedDog, func(x, y float64) { mc(3, x-58, y, 0); mc(52, x, y, 0); mc(48, x+58, y, 0) }},
+		{"Roulette", newRoulette, func(x, y float64) {
+			circle(x, y, 40, rgb(92, 52, 20))
+			for i := 0; i < 12; i++ {
+				c := rgb(190, 20, 20)
+				if i%2 == 1 {
+					c = rgb(22, 22, 22)
+				}
+				if i == 0 {
+					c = rgb(20, 140, 50)
+				}
+				wedge(x, y, 14, 34, float64(i)*0.5236, float64(i+1)*0.5236, c)
+			}
+			circle(x, y, 14, rgb(210, 180, 90))
+			circle(x+24, y-10, 4.5, cWhite)
+		}},
+		{"Slots", newSlots, func(x, y float64) {
+			rrect(x-66, y-30, 132, 60, 8, cWhite)
+			rrectS(x-66, y-30, 132, 60, 8, 3, cGold)
+			for i := -1; i <= 1; i++ {
+				drawSym(5, x+float64(i)*42, y, 54)
+			}
+		}},
+		{"Craps", newCraps, func(x, y float64) { die(x-26, y+4, 46, 5, -0.2); die(x+28, y-4, 46, 2, 0.25) }},
+		{"Keno", newKeno, func(x, y float64) {
+			for i, n := range []string{"7", "21", "64"} {
+				cx := x + float64(i-1)*46
+				circle(cx, y, 21, []col{rgb(205, 20, 20), rgb(30, 90, 200), cGold}[i])
+				circle(cx, y, 14, cWhite)
+				txt(n, cx, y, 16, cBlack, 0)
+			}
+		}},
+	}}
+}
+
+func (m *Menu) Frame(a *App) {
+	otxt("GAMBLR", 640, 50, 62, cGold, 0)
+	txt("no stakes  ·  just buckaroos", 640, 94, 18, rgba(255, 255, 255, 170), 0)
+	a.topBarMenu()
+	for i, it := range m.items {
+		x, y := 43+float64(i%4)*301, 122+float64(i/4)*178
+		hov := a.hot(x, y, 290, 164)
+		if hov {
+			y -= 4
+		}
+		sprite(fmt.Sprint("tile|", i, hov), x-4, y-4, 298, 178, func() {
+			x, y := 4.0, 4.0
+			rrect(x, y+6, 290, 164, 16, rgba(0, 0, 0, 80))
+			rrect(x, y, 290, 164, 16, rgb(12, 74, 30))
+			if hov {
+				rrect(x, y, 290, 164, 16, rgb(20, 100, 42))
+				rrectS(x, y, 290, 164, 16, 3.5, cGold)
+			} else {
+				rrectS(x, y, 290, 164, 16, 2, rgba(255, 215, 80, 110))
+			}
+			it.icon(x+145, y+62)
+			otxtRaw(it.name, x+145, y+136, 25, cWhite, 0)
+		})
+		if hov && a.click {
+			sfx("click")
+			a.setScene(it.mk(a))
+			return
+		}
+	}
+	st, ready := updStatus()
+	s := "v" + Version
+	if st != "" {
+		s += "  ·  " + st
+	}
+	txt(s, 43, 690, 16, rgba(255, 255, 255, 150), -1)
+	txt("F11 fullscreen  ·  Esc back to lobby", 1237, 690, 16, rgba(255, 255, 255, 150), 1)
+	if ready {
+		applyUpdate()
+	}
+}

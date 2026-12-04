@@ -1,0 +1,243 @@
+package main
+
+import (
+	"math"
+	"math/rand"
+	"sort"
+)
+
+type Card = int
+
+func rankOf(c Card) int { return c % 13 }
+func suitOf(c Card) int { return c / 13 }
+
+type Deck struct{ c []Card }
+
+func newDeck(decks int) *Deck {
+	d := &Deck{}
+	for n := 0; n < decks; n++ {
+		for i := 0; i < 52; i++ {
+			d.c = append(d.c, i)
+		}
+	}
+	rand.Shuffle(len(d.c), func(i, j int) { d.c[i], d.c[j] = d.c[j], d.c[i] })
+	return d
+}
+
+func (d *Deck) draw() Card {
+	c := d.c[len(d.c)-1]
+	d.c = d.c[:len(d.c)-1]
+	return c
+}
+
+var handNames = []string{"High Card", "Pair", "Two Pair", "Three of a Kind", "Straight", "Flush", "Full House", "Four of a Kind", "Straight Flush"}
+
+func eval5(c []Card) int {
+	var cnt [13]int
+	flush := true
+	for i, x := range c {
+		cnt[rankOf(x)]++
+		if i > 0 && suitOf(x) != suitOf(c[0]) {
+			flush = false
+		}
+	}
+	type rc struct{ r, n int }
+	var g []rc
+	for r := 12; r >= 0; r-- {
+		if cnt[r] > 0 {
+			g = append(g, rc{r, cnt[r]})
+		}
+	}
+	sort.SliceStable(g, func(i, j int) bool { return g[i].n > g[j].n })
+	straight, hi := false, 0
+	if len(g) == 5 {
+		if g[0].r-g[4].r == 4 {
+			straight, hi = true, g[0].r
+		} else if g[0].r == 12 && g[1].r == 3 {
+			straight, hi = true, 3
+		}
+	}
+	cat := 0
+	switch {
+	case straight && flush:
+		cat = 8
+	case g[0].n == 4:
+		cat = 7
+	case g[0].n == 3 && g[1].n == 2:
+		cat = 6
+	case flush:
+		cat = 5
+	case straight:
+		cat = 4
+	case g[0].n == 3:
+		cat = 3
+	case g[0].n == 2 && g[1].n == 2:
+		cat = 2
+	case g[0].n == 2:
+		cat = 1
+	}
+	v := cat << 20
+	if straight {
+		return v | hi<<16
+	}
+	sh := 16
+	for _, x := range g {
+		v |= x.r << sh
+		sh -= 4
+	}
+	return v
+}
+
+func bestHand(c []Card) int {
+	n := len(c)
+	if n == 5 {
+		return eval5(c)
+	}
+	best := 0
+	h := make([]Card, 5)
+	for a := 0; a < n; a++ {
+		for b := a + 1; b < n; b++ {
+			for d := b + 1; d < n; d++ {
+				for e := d + 1; e < n; e++ {
+					for f := e + 1; f < n; f++ {
+						h[0], h[1], h[2], h[3], h[4] = c[a], c[b], c[d], c[e], c[f]
+						if v := eval5(h); v > best {
+							best = v
+						}
+					}
+				}
+			}
+		}
+	}
+	return best
+}
+
+func handName(v int) string {
+	cat := v >> 20
+	if cat == 8 && (v>>16)&15 == 12 {
+		return "Royal Flush"
+	}
+	return handNames[cat]
+}
+
+// three card poker: 5 SF, 4 trips, 3 straight, 2 flush, 1 pair, 0 high
+func eval3(c []Card) int {
+	r := []int{rankOf(c[0]), rankOf(c[1]), rankOf(c[2])}
+	sort.Sort(sort.Reverse(sort.IntSlice(r)))
+	flush := suitOf(c[0]) == suitOf(c[1]) && suitOf(c[1]) == suitOf(c[2])
+	straight := r[0]-r[1] == 1 && r[1]-r[2] == 1
+	if r[0] == 12 && r[1] == 1 && r[2] == 0 {
+		straight = true
+		r = []int{1, 0, -1}
+	}
+	cat := 0
+	switch {
+	case straight && flush:
+		cat = 5
+	case r[0] == r[2]:
+		cat = 4
+	case straight:
+		cat = 3
+	case flush:
+		cat = 2
+	case r[0] == r[1] || r[1] == r[2]:
+		cat = 1
+		if r[1] == r[2] {
+			r = []int{r[1], r[2], r[0]}
+		}
+	}
+	return cat<<16 | (r[0]+1)<<8 | (r[1]+1)<<4 | (r[2] + 1)
+}
+
+var hand3Names = []string{"High Card", "Pair", "Flush", "Straight", "Three of a Kind", "Straight Flush"}
+
+// ---- animated card ----
+
+type vcard struct {
+	c      Card
+	x, y   float64
+	tx, ty float64
+	up     bool
+	f      float64
+	rot    float64
+	sc     float64
+	dim    bool
+	lift   float64
+}
+
+const deckX, deckY = 640.0, -140.0
+
+func newV(c Card, tx, ty float64, up bool) *vcard {
+	sfx("card")
+	return &vcard{c: c, x: deckX, y: deckY, tx: tx, ty: ty, up: up, sc: 1}
+}
+
+func (v *vcard) draw(a *App) {
+	k := math.Min(1, a.dt*14)
+	v.x += (v.tx - v.x) * k
+	v.y += (v.ty - v.y) * k
+	if v.up && v.f < 1 {
+		v.f = math.Min(1, v.f+a.dt*6)
+	} else if !v.up && v.f > 0 {
+		v.f = math.Max(0, v.f-a.dt*6)
+	}
+	id, xs := 52, 1-2*v.f
+	if v.f >= 0.5 {
+		id, xs = v.c, 2*v.f-1
+	}
+	if xs < 0.02 {
+		xs = 0.02
+	}
+	t := 1.0
+	if v.dim {
+		t = 0.5
+	}
+	drawCard(id, v.x, v.y-v.lift, v.sc, v.rot, xs, t)
+}
+
+func drawAll(a *App, cs []*vcard) {
+	for _, c := range cs {
+		c.draw(a)
+	}
+}
+
+// rowLayout centers n cards at cx with given spacing
+func rowLayout(cs []*vcard, cx, y, gap float64) {
+	n := float64(len(cs))
+	for i, c := range cs {
+		c.tx = cx + (float64(i)-(n-1)/2)*gap
+		c.ty = y
+	}
+}
+
+// ---- bet selector ----
+
+type BetSel struct{ amt int64 }
+
+func (b *BetSel) ui(a *App, on bool) {
+	if b.amt > a.bal && on {
+		b.amt = a.bal
+	}
+	otxt("Bet: "+fmtN(b.amt), 34, 598, 30, cWhite, -1)
+	for i, d := range chipDenoms {
+		x, y := 62+float64(i)*66, 662.0
+		ok := on && a.bal-b.amt >= d
+		hov := ok && math.Hypot(a.mx-x, a.my-y) < 30
+		if hov {
+			y -= 4
+		}
+		chip(x, y, 29, d, true)
+		if !ok {
+			sprite("chipdim", x-32, y-32, 64, 64, func() { circle(32, 32, 30, rgba(0, 40, 10, 150)) })
+		}
+		if hov && a.click {
+			b.amt += d
+			sfx("chip")
+		}
+	}
+	if a.button("Clear", 372, 640, 96, 46, on && b.amt > 0) {
+		b.amt = 0
+	}
+}
+
+func (b *BetSel) ok(a *App) bool { return b.amt > 0 && b.amt <= a.bal }

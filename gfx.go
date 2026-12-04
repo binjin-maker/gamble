@@ -1,0 +1,664 @@
+package main
+
+import (
+	"bytes"
+	_ "embed"
+	"fmt"
+	"image/color"
+	"math"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/text/v2"
+	"github.com/hajimehoshi/ebiten/v2/vector"
+)
+
+//go:embed assets/BreeSerif.ttf
+var fontData []byte
+
+var (
+	scr        *ebiten.Image
+	S          = 1.0
+	OX, OY     float64
+	fontSrc    *text.GoTextFaceSource
+	whitePx    *ebiten.Image
+	cardCache  = map[int]*ebiten.Image{}
+	cardCacheS float64
+)
+
+const (
+	W, H   = 1280.0, 720.0
+	CW, CH = 110.0, 154.0
+)
+
+type col = color.NRGBA
+
+var (
+	cWhite = col{255, 255, 255, 255}
+	cBlack = col{0, 0, 0, 255}
+	cGold  = col{255, 210, 40, 255}
+	cRed   = col{205, 15, 15, 255}
+	cDark  = col{24, 24, 24, 255}
+	cGrey  = col{190, 190, 190, 255}
+)
+
+func rgb(r, g, b uint8) col     { return col{r, g, b, 255} }
+func rgba(r, g, b, a uint8) col { return col{r, g, b, a} }
+
+func initGfx() {
+	var err error
+	fontSrc, err = text.NewGoTextFaceSource(bytes.NewReader(fontData))
+	if err != nil {
+		panic(err)
+	}
+	whitePx = ebiten.NewImage(3, 3)
+	whitePx.Fill(color.White)
+}
+
+func X(x float64) float32 { return float32(OX + x*S) }
+func Y(y float64) float32 { return float32(OY + y*S) }
+func L(v float64) float32 { return float32(v * S) }
+
+func pathOp(c color.Color) *vector.DrawPathOptions {
+	op := &vector.DrawPathOptions{AntiAlias: true}
+	op.ColorScale.ScaleWithColor(c)
+	return op
+}
+
+func fillP(p *vector.Path, c color.Color) { vector.FillPath(scr, p, nil, pathOp(c)) }
+func strokeP(p *vector.Path, lw float64, c color.Color) {
+	vector.StrokePath(scr, p, &vector.StrokeOptions{Width: L(lw), LineJoin: vector.LineJoinRound, LineCap: vector.LineCapRound}, pathOp(c))
+}
+
+func rect(x, y, w, h float64, c color.Color) {
+	vector.FillRect(scr, X(x), Y(y), L(w), L(h), c, false)
+}
+
+func rrPath(x, y, w, h, r float64) *vector.Path {
+	if r > w/2 {
+		r = w / 2
+	}
+	if r > h/2 {
+		r = h / 2
+	}
+	p := &vector.Path{}
+	p.MoveTo(X(x+r), Y(y))
+	p.LineTo(X(x+w-r), Y(y))
+	p.ArcTo(X(x+w), Y(y), X(x+w), Y(y+r), L(r))
+	p.LineTo(X(x+w), Y(y+h-r))
+	p.ArcTo(X(x+w), Y(y+h), X(x+w-r), Y(y+h), L(r))
+	p.LineTo(X(x+r), Y(y+h))
+	p.ArcTo(X(x), Y(y+h), X(x), Y(y+h-r), L(r))
+	p.LineTo(X(x), Y(y+r))
+	p.ArcTo(X(x), Y(y), X(x+r), Y(y), L(r))
+	p.Close()
+	return p
+}
+
+func rrect(x, y, w, h, r float64, c color.Color) { fillP(rrPath(x, y, w, h, r), c) }
+func rrectS(x, y, w, h, r, lw float64, c color.Color) {
+	strokeP(rrPath(x, y, w, h, r), lw, c)
+}
+func circle(x, y, r float64, c color.Color) { vector.FillCircle(scr, X(x), Y(y), L(r), c, true) }
+func ring(x, y, r, lw float64, c color.Color) {
+	vector.StrokeCircle(scr, X(x), Y(y), L(r), L(lw), c, true)
+}
+func line(x0, y0, x1, y1, lw float64, c color.Color) {
+	vector.StrokeLine(scr, X(x0), Y(y0), X(x1), Y(y1), L(lw), c, true)
+}
+func poly(c color.Color, pts ...float64) {
+	p := &vector.Path{}
+	for i := 0; i+1 < len(pts); i += 2 {
+		if i == 0 {
+			p.MoveTo(X(pts[i]), Y(pts[i+1]))
+		} else {
+			p.LineTo(X(pts[i]), Y(pts[i+1]))
+		}
+	}
+	p.Close()
+	fillP(p, c)
+}
+
+func wedge(cx, cy, r0, r1, a0, a1 float64, c color.Color) {
+	p := &vector.Path{}
+	p.MoveTo(X(cx+r1*math.Cos(a0)), Y(cy+r1*math.Sin(a0)))
+	p.Arc(X(cx), Y(cy), L(r1), float32(a0), float32(a1), vector.Clockwise)
+	p.LineTo(X(cx+r0*math.Cos(a1)), Y(cy+r0*math.Sin(a1)))
+	p.Arc(X(cx), Y(cy), L(r0), float32(a1), float32(a0), vector.CounterClockwise)
+	p.Close()
+	fillP(p, c)
+}
+
+func star(cx, cy, r float64, c color.Color) {
+	pts := []float64{}
+	for i := 0; i < 10; i++ {
+		rr := r
+		if i%2 == 1 {
+			rr = r * 0.45
+		}
+		a := -math.Pi/2 + float64(i)*math.Pi/5
+		pts = append(pts, cx+rr*math.Cos(a), cy+rr*math.Sin(a))
+	}
+	poly(c, pts...)
+}
+
+// ---- text ----
+
+func face(size float64) *text.GoTextFace { return &text.GoTextFace{Source: fontSrc, Size: size * S} }
+
+func txtW(s string, size float64) float64 {
+	w, _ := text.Measure(s, &text.GoTextFace{Source: fontSrc, Size: size}, 0)
+	return w
+}
+
+func align(a int) text.Align {
+	switch {
+	case a < 0:
+		return text.AlignStart
+	case a > 0:
+		return text.AlignEnd
+	}
+	return text.AlignCenter
+}
+
+func txtAt(s string, px, py, size float64, c color.Color, ax int, rot float64) {
+	op := &text.DrawOptions{}
+	op.PrimaryAlign = align(ax)
+	op.SecondaryAlign = text.AlignCenter
+	if rot != 0 {
+		op.GeoM.Rotate(rot)
+	}
+	op.GeoM.Translate(px, py)
+	op.ColorScale.ScaleWithColor(c)
+	text.Draw(scr, s, face(size), op)
+}
+
+func txt(s string, x, y, size float64, c color.Color, ax int) {
+	txtAt(s, float64(X(x)), float64(Y(y)), size, c, ax, 0)
+}
+
+func txtRot(s string, x, y, size float64, c color.Color, rot float64) {
+	txtAt(s, float64(X(x)), float64(Y(y)), size, c, 0, rot)
+}
+
+// white-on-black outlined text, like the table lettering
+func otxt(s string, x, y, size float64, c color.Color, ax int) {
+	tw := txtW(s, size)
+	m := size*0.25 + 3
+	h := size*1.5 + 2*m
+	x0 := x - m
+	if ax == 0 {
+		x0 = x - tw/2 - m
+	} else if ax > 0 {
+		x0 = x - tw - m
+	}
+	sprite(fmt.Sprint("ot|", s, size, c, ax), x0, y-h/2, tw+2*m, h, func() { otxtRaw(s, x-x0, h/2, size, c, ax) })
+}
+
+func otxtRaw(s string, x, y, size float64, c color.Color, ax int) {
+	o := math.Max(1.2, size*0.07) * S
+	px, py := float64(X(x)), float64(Y(y))
+	n := 8
+	if size > 40 {
+		n = 16
+	}
+	txtAt(s, px, py+o*1.6, size, rgba(0, 0, 0, 150), ax, 0)
+	for i := 0; i < n; i++ {
+		a := float64(i) * 2 * math.Pi / float64(n)
+		txtAt(s, px+o*math.Cos(a), py+o*math.Sin(a), size, cBlack, ax, 0)
+	}
+	txtAt(s, px, py, size, c, ax, 0)
+}
+
+func fmtN(n int64) string {
+	neg := n < 0
+	if neg {
+		n = -n
+	}
+	s := fmt.Sprint(n)
+	out := ""
+	for i, ch := range s {
+		if i > 0 && (len(s)-i)%3 == 0 {
+			out += ","
+		}
+		out += string(ch)
+	}
+	if neg {
+		return "-" + out
+	}
+	return out
+}
+
+// ---- suits ----
+
+func suitPath(suit int, cx, cy, size float64) *vector.Path {
+	p := &vector.Path{}
+	px := func(x float64) float32 { return X(cx + x*size) }
+	py := func(y float64) float32 { return Y(cy + y*size) }
+	heart := func(fy func(float64) float32) {
+		p.MoveTo(px(0), fy(0.5))
+		p.CubicTo(px(-0.15), fy(0.35), px(-0.55), fy(0.1), px(-0.55), fy(-0.2))
+		p.CubicTo(px(-0.55), fy(-0.42), px(-0.4), fy(-0.5), px(-0.28), fy(-0.5))
+		p.CubicTo(px(-0.14), fy(-0.5), px(0), fy(-0.42), px(0), fy(-0.24))
+		p.CubicTo(px(0), fy(-0.42), px(0.14), fy(-0.5), px(0.28), fy(-0.5))
+		p.CubicTo(px(0.4), fy(-0.5), px(0.55), fy(-0.42), px(0.55), fy(-0.2))
+		p.CubicTo(px(0.55), fy(0.1), px(0.15), fy(0.35), px(0), fy(0.5))
+		p.Close()
+	}
+	stem := func() {
+		p.MoveTo(px(-0.035), py(0.05))
+		p.LineTo(px(0.035), py(0.05))
+		p.LineTo(px(0.06), py(0.4))
+		p.LineTo(px(0.2), py(0.5))
+		p.LineTo(px(-0.2), py(0.5))
+		p.LineTo(px(-0.06), py(0.4))
+		p.Close()
+	}
+	disc := func(x, y, r float64) {
+		p.MoveTo(px(x+r), py(y))
+		p.Arc(px(x), py(y), L(r*size), 0, 2*math.Pi, vector.Clockwise)
+		p.Close()
+	}
+	switch suit {
+	case 0: // clubs
+		disc(0, -0.25, 0.235)
+		disc(-0.27, 0.1, 0.235)
+		disc(0.27, 0.1, 0.235)
+		disc(0, 0, 0.14)
+		stem()
+	case 1: // diamonds
+		p.MoveTo(px(0), py(-0.52))
+		p.LineTo(px(0.4), py(0))
+		p.LineTo(px(0), py(0.52))
+		p.LineTo(px(-0.4), py(0))
+		p.Close()
+	case 2:
+		heart(py)
+	case 3: // spades
+		heart(func(y float64) float32 { return py(-y*0.78 - 0.11) })
+		stem()
+	}
+	return p
+}
+
+func suitCol(s int) col {
+	if s == 1 || s == 2 {
+		return cRed
+	}
+	return rgb(15, 15, 15)
+}
+
+func drawSuit(suit int, cx, cy, size float64) { fillP(suitPath(suit, cx, cy, size), suitCol(suit)) }
+
+// ---- cards ----
+
+var rankStr = []string{"2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"}
+
+func renderCard(id int) {
+	rrect(0, 0, CW, CH, 11, rgb(170, 170, 170))
+	if id == 52 {
+		rrect(1, 1, CW-2, CH-2, 10, cWhite)
+		rrect(6, 6, CW-12, CH-12, 7, rgb(24, 86, 200))
+		p := &vector.Path{}
+		p.MoveTo(X(6), Y(92))
+		p.QuadTo(X(55), Y(120), X(104), Y(84))
+		p.LineTo(X(104), Y(141))
+		p.ArcTo(X(104), Y(148), X(97), Y(148), L(7))
+		p.LineTo(X(13), Y(148))
+		p.ArcTo(X(6), Y(148), X(6), Y(141), L(7))
+		p.Close()
+		fillP(p, rgb(16, 66, 170))
+		rrectS(12, 12, CW-24, CH-24, 5, 1.5, rgba(255, 255, 255, 70))
+		return
+	}
+	rrect(1, 1, CW-2, CH-2, 10, cWhite)
+	p := &vector.Path{}
+	p.MoveTo(X(1), Y(96))
+	p.QuadTo(X(55), Y(78), X(109), Y(96))
+	p.LineTo(X(109), Y(143))
+	p.ArcTo(X(109), Y(153), X(99), Y(153), L(10))
+	p.LineTo(X(11), Y(153))
+	p.ArcTo(X(1), Y(153), X(1), Y(143), L(10))
+	p.Close()
+	fillP(p, rgb(234, 234, 234))
+	r, s := id%13, id/13
+	c := suitCol(s)
+	rs := rankStr[r]
+	if r == 8 {
+		txt(rs, 6, 24, 32, c, -1)
+	} else {
+		txt(rs, 9, 24, 36, c, -1)
+	}
+	drawSuit(s, 21, 56, 21)
+	drawSuit(s, 82, 27, 34)
+	drawSuit(s, 55, 104, 76)
+}
+
+func cardImg(id int) *ebiten.Image {
+	if cardCacheS != S {
+		for _, im := range cardCache {
+			im.Deallocate()
+		}
+		cardCache = map[int]*ebiten.Image{}
+		cardCacheS = S
+	}
+	if im, ok := cardCache[id]; ok {
+		return im
+	}
+	im := ebiten.NewImage(int(math.Ceil(CW*S))+4, int(math.Ceil(CH*S))+4)
+	ps, pox, poy := scr, OX, OY
+	scr, OX, OY = im, 2, 2
+	renderCard(id)
+	scr, OX, OY = ps, pox, poy
+	cardCache[id] = im
+	return im
+}
+
+// drawCard draws card id (52 = back) centered at cx,cy.
+func drawCard(id int, cx, cy, sc, rot, xs float64, tint float64) {
+	im := cardImg(id)
+	b := im.Bounds()
+	base := func(dx, dy float64) *ebiten.DrawImageOptions {
+		op := &ebiten.DrawImageOptions{Filter: ebiten.FilterLinear}
+		op.GeoM.Translate(-float64(b.Dx())/2, -float64(b.Dy())/2)
+		op.GeoM.Scale(sc*xs, sc)
+		op.GeoM.Rotate(rot)
+		op.GeoM.Translate(float64(X(cx+dx)), float64(Y(cy+dy)))
+		return op
+	}
+	sh := base(2, 4)
+	sh.ColorScale.Scale(0, 0, 0, 0.28)
+	scr.DrawImage(im, sh)
+	op := base(0, 0)
+	if tint < 1 {
+		op.ColorScale.Scale(float32(tint), float32(tint), float32(tint), 1)
+	}
+	scr.DrawImage(im, op)
+}
+
+// ---- chips ----
+
+var chipDenoms = []int64{1, 5, 25, 100, 500}
+
+func chipCol(d int64) col {
+	switch {
+	case d >= 1000:
+		return rgb(240, 190, 0)
+	case d >= 500:
+		return rgb(125, 45, 175)
+	case d >= 100:
+		return rgb(28, 28, 28)
+	case d >= 25:
+		return rgb(20, 150, 60)
+	case d >= 5:
+		return rgb(205, 20, 20)
+	}
+	return rgb(120, 130, 150)
+}
+
+func chip(x, y, r float64, d int64, label bool) {
+	sprite(fmt.Sprint("chip|", r, d, label), x-r-1, y-r-1, 2*r+2, 2.2*r+2, func() { chipRaw(r+1, r+1, r, d, label) })
+}
+
+func chipRaw(x, y, r float64, d int64, label bool) {
+	c := chipCol(d)
+	circle(x, y+r*0.1, r, rgba(0, 0, 0, 90))
+	circle(x, y, r, c)
+	for i := 0; i < 6; i++ {
+		a := float64(i) * math.Pi / 3
+		line(x+r*0.74*math.Cos(a), y+r*0.74*math.Sin(a), x+r*0.97*math.Cos(a), y+r*0.97*math.Sin(a), r*0.3, cWhite)
+	}
+	ring(x, y, r*0.98, r*0.05, rgba(0, 0, 0, 120))
+	circle(x, y, r*0.66, cWhite)
+	ring(x, y, r*0.6, r*0.07, c)
+	if label {
+		s := fmt.Sprint(d)
+		sz := r * 0.62
+		if len(s) > 2 {
+			sz = r * 0.5
+		}
+		txt(s, x, y, sz, rgb(20, 20, 20), 0)
+	}
+}
+
+// chipStack draws a small pile representing amt, bottom chip centered at x,y.
+func chipStack(x, y, r float64, amt int64) {
+	if amt <= 0 {
+		return
+	}
+	ds := []int64{1000, 500, 100, 25, 5, 1}
+	var chips []int64
+	rem := amt
+	for _, d := range ds {
+		for rem >= d && len(chips) < 40 {
+			chips = append(chips, d)
+			rem -= d
+		}
+	}
+	if len(chips) > 7 {
+		chips = chips[:7]
+	}
+	for i := len(chips) - 1; i >= 0; i-- {
+		chip(x, y-float64(len(chips)-1-i)*r*0.24, r, chips[i], false)
+	}
+}
+
+// ---- widgets ----
+
+func (a *App) hot(x, y, w, h float64) bool {
+	return a.mx >= x && a.mx < x+w && a.my >= y && a.my < y+h
+}
+
+func (a *App) button(label string, x, y, w, h float64, on bool) bool {
+	hov := on && a.hot(x, y, w, h)
+	sprite(fmt.Sprint("btn|", label, w, h, on, hov), x, y, w, h+6, func() { buttonRaw(label, w, h, on, hov) })
+	if hov && a.click {
+		sfx("click")
+		return true
+	}
+	return false
+}
+
+func buttonRaw(label string, w, h float64, on, hov bool) {
+	x, y := 0.0, 0.0
+	rrect(x, y+4, w, h, 12, rgba(0, 0, 0, 110))
+	top, bot := rgb(52, 52, 52), rgb(8, 8, 8)
+	if hov {
+		top, bot = rgb(86, 86, 86), rgb(30, 30, 30)
+	}
+	rrect(x, y, w, h, 12, top)
+	rrect(x+2, y+h*0.36, w-4, h*0.64-2, 10, bot)
+	tc := cWhite
+	if !on {
+		tc = rgb(110, 110, 110)
+	}
+	sz := h * 0.48
+	if tw := txtW(label, sz); tw > w-20 {
+		sz *= (w - 20) / tw
+	}
+	otxtRaw(label, x+w/2, y+h/2+h*0.04, sz, tc, 0)
+}
+
+func plaque(x, y, w float64, amount string, name string, you bool) {
+	sprite(fmt.Sprint("plq|", w, amount, name, you), x-w/2, y, w, 76, func() { plaqueRaw(w/2, 0, w, amount, name, you) })
+}
+
+func plaqueRaw(x, y, w float64, amount string, name string, you bool) {
+	rrect(x-w/2, y, w, 40, 4, rgb(120, 0, 0))
+	rect(x-w/2+3, y+3, w-6, 34, rgb(165, 8, 8))
+	otxtRaw(amount, x, y+19, 25, cWhite, 0)
+	nw := w * 0.72
+	bg, fg := rgb(215, 215, 215), rgb(40, 40, 40)
+	if you {
+		bg, fg = rgb(255, 214, 0), rgb(40, 30, 0)
+	}
+	rrect(x-nw/2, y+40, nw, 34, 3, rgb(60, 60, 60))
+	rect(x-nw/2+3, y+42, nw-6, 29, bg)
+	txt(name, x, y+56, 22, fg, 0)
+}
+
+func banner(s string, y, size float64, c color.Color) {
+	if s == "" {
+		return
+	}
+	w := txtW(s, size) + 60
+	sprite(fmt.Sprint("ban|", s, size, c), 640-w/2, y-size, w, size*2, func() {
+		rrect(0, size*0.2, w, size*1.6, size*0.8, rgba(0, 0, 0, 120))
+		otxtRaw(s, w/2, size, size, c, 0)
+	})
+}
+
+func feltBG() {
+	b := scr.Bounds()
+	w, h := float32(b.Dx()), float32(b.Dy())
+	cx, cy := w/2, h*0.46
+	rad := float32(math.Hypot(float64(w), float64(h))) * 0.62
+	in, out := [3]float32{0.07, 0.46, 0.13}, [3]float32{0.01, 0.2, 0.05}
+	vs := []ebiten.Vertex{{DstX: cx, DstY: cy, SrcX: 1, SrcY: 1, ColorR: in[0], ColorG: in[1], ColorB: in[2], ColorA: 1}}
+	var is []uint16
+	const n = 48
+	for i := 0; i <= n; i++ {
+		a := float64(i) * 2 * math.Pi / n
+		vs = append(vs, ebiten.Vertex{DstX: cx + rad*float32(math.Cos(a)), DstY: cy + rad*float32(math.Sin(a)), SrcX: 1, SrcY: 1, ColorR: out[0], ColorG: out[1], ColorB: out[2], ColorA: 1})
+		if i > 0 {
+			is = append(is, 0, uint16(i), uint16(i+1))
+		}
+	}
+	scr.Fill(rgb(3, 51, 13))
+	scr.DrawTriangles(vs, is, whitePx, nil)
+}
+
+func ease(t float64) float64 {
+	if t < 0 {
+		return 0
+	}
+	if t > 1 {
+		return 1
+	}
+	return 1 - math.Pow(1-t, 3)
+}
+
+func die(cx, cy, sz float64, n int, rot float64) {
+	spriteRot(fmt.Sprint("die|", sz, n), cx, cy, sz+6, sz+6, rot, func() { dieRaw(sz/2+3, sz/2+3, sz, n, 0) })
+}
+
+func dieRaw(cx, cy, sz float64, n int, rot float64) {
+	p := &vector.Path{}
+	c, s := math.Cos(rot), math.Sin(rot)
+	tr := func(x, y float64) (float32, float32) { return X(cx + x*c - y*s), Y(cy + x*s + y*c) }
+	h := sz / 2
+	r := sz * 0.16
+	corners := [][2]float64{{-h, -h}, {h, -h}, {h, h}, {-h, h}}
+	for i := 0; i < 4; i++ {
+		a, b := corners[i], corners[(i+1)%4]
+		dx, dy := (b[0]-a[0])/sz, (b[1]-a[1])/sz
+		x0, y0 := tr(a[0]+dx*r, a[1]+dy*r)
+		x1, y1 := tr(b[0]-dx*r, b[1]-dy*r)
+		if i == 0 {
+			p.MoveTo(x0, y0)
+		} else {
+			p.LineTo(x0, y0)
+		}
+		p.LineTo(x1, y1)
+		bx, by := tr(b[0], b[1])
+		nb := corners[(i+2)%4]
+		ex, ey := tr(b[0]+(nb[0]-b[0])/sz*r, b[1]+(nb[1]-b[1])/sz*r)
+		p.ArcTo(bx, by, ex, ey, L(r))
+	}
+	p.Close()
+	fillP(p, rgb(250, 250, 250))
+	strokeP(p, 2, rgb(150, 150, 150))
+	pip := func(x, y float64) {
+		px, py := cx+(x*c-y*s)*sz*0.27, cy+(x*s+y*c)*sz*0.27
+		circle(px, py, sz*0.085, rgb(20, 20, 20))
+	}
+	if n%2 == 1 {
+		pip(0, 0)
+	}
+	if n >= 2 {
+		pip(-1, -1)
+		pip(1, 1)
+	}
+	if n >= 4 {
+		pip(1, -1)
+		pip(-1, 1)
+	}
+	if n == 6 {
+		pip(-1, 0)
+		pip(1, 0)
+	}
+}
+
+// ---- sprite cache: static vector art is rendered once per scale ----
+
+const sprPad = 3
+
+var (
+	sprites  = map[string]*ebiten.Image{}
+	spritesS float64
+)
+
+func purgeSprites() {
+	if spritesS != S || len(sprites) > 2500 {
+		for _, im := range sprites {
+			im.Deallocate()
+		}
+		sprites = map[string]*ebiten.Image{}
+		spritesS = S
+	}
+}
+
+// spriteImg renders fn (local logical coords, origin top-left) into a cached image.
+func spriteImg(key string, w, h float64, fn func()) *ebiten.Image {
+	if im, ok := sprites[key]; ok {
+		return im
+	}
+	im := ebiten.NewImage(int(math.Ceil(w*S))+2*sprPad, int(math.Ceil(h*S))+2*sprPad)
+	ps, pox, poy := scr, OX, OY
+	scr, OX, OY = im, sprPad, sprPad
+	fn()
+	scr, OX, OY = ps, pox, poy
+	sprites[key] = im
+	return im
+}
+
+func sprite(key string, x, y, w, h float64, fn func()) {
+	im := spriteImg(key, w, h, fn)
+	op := &ebiten.DrawImageOptions{}
+	op.GeoM.Translate(math.Round(float64(X(x)))-sprPad, math.Round(float64(Y(y)))-sprPad)
+	scr.DrawImage(im, op)
+}
+
+// spriteAbs is sprite() for code that draws in absolute table coordinates.
+func spriteAbs(key string, x, y, w, h float64, fn func()) {
+	sprite(key, x, y, w, h, func() {
+		OX -= x * S
+		OY -= y * S
+		fn()
+	})
+}
+
+// spriteRot draws a cached w x h sprite centered at cx,cy with rotation.
+func spriteRot(key string, cx, cy, w, h, rot float64, fn func()) {
+	im := spriteImg(key, w, h, fn)
+	op := &ebiten.DrawImageOptions{Filter: ebiten.FilterLinear}
+	op.GeoM.Translate(-sprPad-w*S/2, -sprPad-h*S/2)
+	op.GeoM.Rotate(rot)
+	op.GeoM.Translate(float64(X(cx)), float64(Y(cy)))
+	scr.DrawImage(im, op)
+}
+
+func arcPath(cx, cy, r, a0, a1 float64) *vector.Path {
+	p := &vector.Path{}
+	p.MoveTo(X(cx+r*math.Cos(a0)), Y(cy+r*math.Sin(a0)))
+	p.Arc(X(cx), Y(cy), L(r), float32(a0), float32(a1), vector.Clockwise)
+	return p
+}
+
+func pill(s string, x, y, size float64, bg, fg color.Color) {
+	tw := txtW(s, size) + size*1.2
+	h := size * 1.5
+	sprite(fmt.Sprint("pill|", s, size, bg, fg), x-tw/2, y-h/2, tw, h, func() {
+		rrect(0, 0, tw, h, h/2, bg)
+		txt(s, tw/2, h/2, size, fg, 0)
+	})
+}

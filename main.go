@@ -1,0 +1,259 @@
+package main
+
+import (
+	"fmt"
+	"math"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/inpututil"
+)
+
+type Scene interface {
+	Frame(a *App)
+	Idle() bool
+}
+
+type step struct {
+	at float64
+	fn func()
+}
+
+type Queue struct {
+	steps  []step
+	cursor float64
+}
+
+type App struct {
+	scene Scene
+	menu  *Menu
+	bal   int64
+	sound bool
+
+	mx, my            float64
+	click, clickLatch bool
+	now, dt           float64
+	last              time.Time
+	fixedDt           float64
+	q                 Queue
+
+	toast  string
+	toastT float64
+	typed  string
+	savedB int64
+	savedS bool
+	off    *ebiten.Image
+	hook   func(a *App)
+	frames int
+}
+
+func (a *App) after(d float64, fn func()) {
+	if a.q.cursor < a.now {
+		a.q.cursor = a.now
+	}
+	a.q.cursor += d
+	a.q.steps = append(a.q.steps, step{a.q.cursor, fn})
+}
+
+func (a *App) busy() bool { return len(a.q.steps) > 0 }
+
+func (a *App) runQueue() {
+	for len(a.q.steps) > 0 && a.q.steps[0].at <= a.now {
+		fn := a.q.steps[0].fn
+		a.q.steps = a.q.steps[1:]
+		fn()
+	}
+}
+
+func (a *App) setScene(s Scene) {
+	a.q = Queue{}
+	a.scene = s
+}
+
+func (a *App) say(s string) { a.toast, a.toastT = s, a.now }
+
+func (a *App) win(n int64) {
+	a.bal += n
+}
+
+func (a *App) Update() error {
+	if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
+		a.clickLatch = true
+	}
+	if inpututil.IsKeyJustPressed(ebiten.KeyF11) {
+		ebiten.SetFullscreen(!ebiten.IsFullscreen())
+	}
+	if inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
+		if ebiten.IsFullscreen() {
+			ebiten.SetFullscreen(false)
+		} else if a.scene != Scene(a.menu) {
+			a.setScene(a.menu)
+		}
+	}
+	for _, r := range ebiten.AppendInputChars(nil) {
+		a.typed += string(r)
+		if len(a.typed) > 8 {
+			a.typed = a.typed[len(a.typed)-8:]
+		}
+		if strings.HasSuffix(a.typed, "2323") {
+			a.typed = ""
+			a.bal += 10000
+			a.say("Dev code: +10,000 buckaroos")
+			sfx("win")
+		}
+	}
+	if a.hook != nil {
+		a.hook(a)
+	}
+	return nil
+}
+
+func (a *App) Draw(screen *ebiten.Image) {
+	scr = screen
+	if a.off != nil {
+		scr = a.off
+	}
+	b := scr.Bounds()
+	sw, sh := float64(b.Dx()), float64(b.Dy())
+	S = math.Min(sw/W, sh/H)
+	OX, OY = (sw-W*S)/2, (sh-H*S)/2
+
+	t := time.Now()
+	a.dt = t.Sub(a.last).Seconds()
+	if a.fixedDt > 0 {
+		a.dt = a.fixedDt
+	}
+	if a.dt > 0.1 {
+		a.dt = 0.1
+	}
+	a.last = t
+	a.now += a.dt
+	a.frames++
+
+	if a.hook == nil {
+		cx, cy := ebiten.CursorPosition()
+		a.mx, a.my = (float64(cx)-OX)/S, (float64(cy)-OY)/S
+	}
+	a.click = a.clickLatch
+	a.clickLatch = false
+
+	purgeSprites()
+	a.runQueue()
+	feltBG()
+
+	broke := a.bal <= 0 && a.scene.Idle() && !a.busy()
+	smx, sclick := a.mx, a.click
+	if broke {
+		a.mx, a.click = -9999, false
+	}
+	a.scene.Frame(a)
+	if broke {
+		a.mx, a.click = smx, sclick
+		rect(-2000, -2000, 6000, 6000, rgba(0, 0, 0, 150))
+		rrect(340, 220, 600, 280, 20, rgb(20, 60, 28))
+		rrectS(340, 220, 600, 280, 20, 4, cGold)
+		otxt("Busted!", 640, 280, 56, cGold, 0)
+		txt("No stakes here. The house spots you", 640, 345, 24, cWhite, 0)
+		txt("another 500 buckaroos.", 640, 375, 24, cWhite, 0)
+		if a.button("Thanks!", 540, 415, 200, 60, true) {
+			a.bal = 500
+			sfx("chip")
+		}
+	}
+	if a.toast != "" && a.now-a.toastT < 3 {
+		al := 1.0
+		if d := a.now - a.toastT; d > 2.5 {
+			al = (3 - d) * 2
+		}
+		w := txtW(a.toast, 24) + 50
+		rrect(640-w/2, 96, w, 44, 22, rgba(0, 0, 0, uint8(200*al)))
+		txt(a.toast, 640, 117, 24, rgba(255, 220, 80, uint8(255*al)), 0)
+	}
+	if a.bal != a.savedB || a.sound != a.savedS {
+		a.save()
+	}
+	if a.off != nil {
+		screen.DrawImage(a.off, nil)
+	}
+}
+
+func (a *App) Layout(ow, oh int) (int, int) {
+	s := ebiten.Monitor().DeviceScaleFactor()
+	return int(float64(ow) * s), int(float64(oh) * s)
+}
+
+// topBar draws home/sound/balance; returns true when home is clicked.
+func (a *App) topBarMenu() { a.bar("", false) }
+
+func (a *App) topBar(title string) bool { return a.bar(title, true) }
+
+func (a *App) bar(title string, showHome bool) bool {
+	hv := showHome && a.hot(18, 14, 64, 60)
+	hs := a.hot(1198, 14, 64, 60)
+	spriteAbs(fmt.Sprint("bar|", title, showHome, hv, hs, a.sound, a.bal), 0, 0, 1280, 84, func() { a.barRaw(title, showHome, hv, hs) })
+	if hs && a.click {
+		a.sound = !a.sound
+		sfx("click")
+	}
+	if hv && a.click {
+		sfx("click")
+		return true
+	}
+	return false
+}
+
+func (a *App) barRaw(title string, showHome, hv, hs bool) {
+	c := rgb(14, 14, 14)
+	if hv {
+		c = rgb(60, 60, 60)
+	}
+	if showHome {
+		rrect(18, 14, 64, 60, 10, c)
+		poly(cWhite, 50, 24, 74, 46, 68, 46, 68, 64, 56, 64, 56, 52, 44, 52, 44, 64, 32, 64, 32, 46, 26, 46)
+	}
+	c = rgb(14, 14, 14)
+	if hs {
+		c = rgb(60, 60, 60)
+	}
+	rrect(1198, 14, 64, 60, 10, c)
+	poly(cWhite, 1212, 37, 1222, 37, 1236, 25, 1236, 63, 1222, 51, 1212, 51)
+	if a.sound {
+		for i, r := range []float64{9, 17} {
+			_ = i
+			p := arcPath(1238, 44, r, -0.9, 0.9)
+			strokeP(p, 3.5, cWhite)
+		}
+	} else {
+		line(1242, 36, 1256, 52, 3.5, cWhite)
+		line(1256, 36, 1242, 52, 3.5, cWhite)
+	}
+	if title != "" {
+		otxtRaw(title, 100, 44, 32, cWhite, -1)
+	}
+	bs := fmtN(a.bal)
+	bw := txtW(bs, 34)
+	otxtRaw(bs, 1178, 44, 34, cGold, 1)
+	chipRaw(1178-bw-28, 44, 18, 25, false)
+}
+
+func main() {
+	initGfx()
+	a := &App{bal: 500, sound: true, last: time.Now()}
+	a.load()
+	soundOn = func() bool { return a.sound }
+	a.menu = newMenu()
+	a.scene = a.menu
+	cleanupOld()
+	go checkUpdate()
+	ebiten.SetWindowSize(1280, 720)
+	ebiten.SetWindowTitle("Gamblr")
+	ebiten.SetWindowResizingMode(ebiten.WindowResizingModeEnabled)
+	ebiten.SetWindowIcon(appIcons())
+	setupTest(a)
+	if err := ebiten.RunGame(a); err != nil {
+		os.Exit(1)
+	}
+	a.save()
+}

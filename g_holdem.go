@@ -1,0 +1,592 @@
+package main
+
+import (
+	"fmt"
+	"math"
+	"math/rand"
+	"sort"
+)
+
+const heBB = 10
+
+type hePlayer struct {
+	name          string
+	stack         int64
+	cs            []*vcard
+	folded, allin bool
+	acted         bool
+	bet, total    int64
+	x, y          float64
+	act           string
+	actT          float64
+	score         int
+	won           int64
+}
+
+type Holdem struct {
+	p        [4]*hePlayer
+	deck     *Deck
+	board    []*vcard
+	dealer   int
+	turn     int
+	curBet   int64
+	minRaise int64
+	stage    int // -1 idle, 0 preflop .. 3 river, 4 showdown
+	pot      int64
+	raiseTo  int64
+	msg      string
+	msgC     col
+	waiting  bool
+}
+
+func newHoldem(a *App) Scene {
+	g := &Holdem{stage: -1, dealer: rand.Intn(4)}
+	g.p[0] = &hePlayer{name: "You", x: 640, y: 525}
+	g.p[1] = &hePlayer{name: "Mabel", stack: 500, x: 175, y: 215}
+	g.p[2] = &hePlayer{name: "Duke", stack: 500, x: 1105, y: 215}
+	g.p[3] = &hePlayer{name: "Lucky", stack: 500, x: 1105, y: 455}
+	return g
+}
+
+func (g *Holdem) Idle() bool { return g.stage == -1 }
+
+func (g *Holdem) put(a *App, i int, amt int64) {
+	p := g.p[i]
+	if amt > p.stack {
+		amt = p.stack
+	}
+	p.stack -= amt
+	p.bet += amt
+	p.total += amt
+	if p.stack == 0 {
+		p.allin = true
+	}
+	if i == 0 {
+		a.bal = p.stack
+	}
+	if amt > 0 {
+		sfx("chip")
+	}
+}
+
+func (g *Holdem) start(a *App) {
+	a.q = Queue{}
+	g.p[0].stack = a.bal
+	for i, p := range g.p {
+		if i > 0 && p.stack < heBB*2 {
+			p.stack = 500
+		}
+		p.cs, p.folded, p.allin, p.acted, p.bet, p.total, p.act, p.won = nil, false, false, false, 0, 0, "", 0
+	}
+	g.deck, g.board, g.pot, g.msg, g.stage = newDeck(1), nil, 0, "", 0
+	g.dealer = (g.dealer + 1) % 4
+	sb, bb := (g.dealer+1)%4, (g.dealer+2)%4
+	g.put(a, sb, heBB/2)
+	g.put(a, bb, heBB)
+	g.curBet, g.minRaise = heBB, heBB
+	g.waiting = true
+	for r := 0; r < 2; r++ {
+		for k := 1; k <= 4; k++ {
+			i := (g.dealer + k) % 4
+			a.after(0.09, func() {
+				c := newV(g.deck.draw(), 0, 0, i == 0)
+				g.p[i].cs = append(g.p[i].cs, c)
+			})
+		}
+	}
+	a.after(0.3, func() {
+		g.waiting = false
+		g.turn = (bb + 1) % 4
+		g.seek(a, g.turn)
+	})
+}
+
+func (g *Holdem) live() (n int, last int) {
+	for i, p := range g.p {
+		if !p.folded {
+			n++
+			last = i
+		}
+	}
+	return
+}
+
+// seek finds the next player who must act starting at index from; ends the round if none.
+func (g *Holdem) seek(a *App, from int) {
+	if n, last := g.live(); n == 1 {
+		g.collect()
+		g.p[last].won = g.pot
+		g.give(a, last, g.pot)
+		g.msg, g.msgC = g.p[last].name+" wins "+fmtN(g.pot), cWhite
+		if last == 0 {
+			g.msg, g.msgC = "You win "+fmtN(g.pot)+"!", cGold
+			sfx("win")
+		}
+		g.pot = 0
+		g.stage = -1
+		return
+	}
+	for k := 0; k < 4; k++ {
+		i := (from + k) % 4
+		p := g.p[i]
+		if !p.folded && !p.allin && (!p.acted || p.bet < g.curBet) {
+			g.turn = i
+			g.raiseTo = g.minTo()
+			return
+		}
+	}
+	g.nextStage(a)
+}
+
+func (g *Holdem) minTo() int64 {
+	p := g.p[g.turn]
+	return min(g.curBet+g.minRaise, p.bet+p.stack)
+}
+
+func (g *Holdem) collect() {
+	for _, p := range g.p {
+		g.pot += p.bet
+		p.bet = 0
+	}
+}
+
+func (g *Holdem) give(a *App, i int, amt int64) {
+	g.p[i].stack += amt
+	if i == 0 {
+		a.bal = g.p[0].stack
+	}
+}
+
+func (g *Holdem) nextStage(a *App) {
+	g.collect()
+	g.curBet, g.minRaise = 0, heBB
+	can := 0
+	for _, p := range g.p {
+		p.acted = false
+		if !p.folded && !p.allin {
+			can++
+		}
+	}
+	if g.stage == 3 {
+		g.showdown(a)
+		return
+	}
+	g.stage++
+	g.waiting = true
+	n := 1
+	if g.stage == 1 {
+		n = 3
+	}
+	for i := 0; i < n; i++ {
+		a.after(0.22, func() { g.board = append(g.board, newV(g.deck.draw(), 0, 0, true)) })
+	}
+	if can <= 1 {
+		for _, p := range g.p {
+			if !p.folded {
+				for _, c := range p.cs {
+					c.up = true
+				}
+			}
+		}
+		a.after(0.9, func() { g.nextStage(a) })
+		return
+	}
+	a.after(0.4, func() {
+		g.waiting = false
+		g.seek(a, (g.dealer+1)%4)
+	})
+}
+
+func (g *Holdem) hand(i int) []Card {
+	h := cardsOf(g.p[i].cs)
+	return append(h, cardsOf(g.board)...)
+}
+
+func (g *Holdem) showdown(a *App) {
+	g.stage = 4
+	var lv []int64
+	for i, p := range g.p {
+		if !p.folded {
+			for _, c := range p.cs {
+				c.up = true
+			}
+			p.score = bestHand(g.hand(i))
+			lv = append(lv, p.total)
+		}
+	}
+	sort.Slice(lv, func(i, j int) bool { return lv[i] < lv[j] })
+	left := g.pot
+	var prev int64
+	best := -1
+	for _, l := range lv {
+		if l == prev {
+			continue
+		}
+		var amt int64
+		top := -1
+		for _, p := range g.p {
+			amt += min(p.total, l) - min(p.total, prev)
+			if !p.folded && p.total >= l && p.score > top {
+				top = p.score
+			}
+		}
+		var ws []int
+		for i, p := range g.p {
+			if !p.folded && p.total >= l && p.score == top {
+				ws = append(ws, i)
+			}
+		}
+		for k, i := range ws {
+			sh := amt / int64(len(ws))
+			if k == 0 {
+				sh += amt % int64(len(ws))
+			}
+			g.p[i].won += sh
+			left -= sh
+		}
+		best = ws[0]
+		prev = l
+	}
+	if left > 0 && best >= 0 {
+		g.p[best].won += left
+	}
+	a.after(0.9, func() {
+		topI := 0
+		for i, p := range g.p {
+			if p.won > 0 {
+				g.give(a, i, p.won)
+			}
+			if p.won > g.p[topI].won {
+				topI = i
+			}
+		}
+		w := g.p[topI]
+		hn := handName(w.score)
+		if topI == 0 {
+			net := w.won - w.total
+			if net > 0 {
+				g.msg, g.msgC = "You win "+fmtN(w.won)+" with "+hn+"!", cGold
+				a.outcome(net)
+			} else {
+				g.msg, g.msgC = "You get "+fmtN(w.won)+" back with "+hn, cWhite
+			}
+		} else {
+			g.msg, g.msgC = w.name+" wins "+fmtN(w.won)+" with "+hn, cWhite
+			if !g.p[0].folded {
+				sfx("lose")
+			}
+		}
+		g.pot = 0
+		g.stage = -1
+	})
+}
+
+func (g *Holdem) do(a *App, i int, kind int, to int64) {
+	p := g.p[i]
+	p.acted = true
+	p.actT = a.now
+	switch kind {
+	case 0:
+		p.folded = true
+		p.act = "Fold"
+		for _, c := range p.cs {
+			c.dim = true
+		}
+	case 1:
+		need := g.curBet - p.bet
+		if need <= 0 {
+			p.act = "Check"
+		} else {
+			g.put(a, i, need)
+			p.act = "Call"
+		}
+	case 2:
+		to = max(to, min(g.curBet+g.minRaise, p.bet+p.stack))
+		to = min(to, p.bet+p.stack)
+		if to <= g.curBet {
+			g.do(a, i, 1, 0)
+			return
+		}
+		if g.curBet == 0 {
+			p.act = "Bet " + fmtN(to)
+		} else {
+			p.act = "Raise to " + fmtN(to)
+		}
+		g.put(a, i, to-p.bet)
+		if to-g.curBet >= g.minRaise {
+			g.minRaise = to - g.curBet
+		}
+		g.curBet = to
+		for j, o := range g.p {
+			if j != i {
+				o.acted = false
+			}
+		}
+	}
+	if p.allin && kind != 0 {
+		p.act = "All in!"
+	}
+	g.seek(a, (i+1)%4)
+}
+
+func (g *Holdem) equity(i int) float64 {
+	me := cardsOf(g.p[i].cs)
+	board := cardsOf(g.board)
+	used := map[Card]bool{}
+	for _, c := range me {
+		used[c] = true
+	}
+	for _, c := range board {
+		used[c] = true
+	}
+	var rest []Card
+	for c := 0; c < 52; c++ {
+		if !used[c] {
+			rest = append(rest, c)
+		}
+	}
+	opp := 0
+	for j, p := range g.p {
+		if j != i && !p.folded {
+			opp++
+		}
+	}
+	const N = 160
+	win := 0.0
+	for it := 0; it < N; it++ {
+		rand.Shuffle(len(rest), func(x, y int) { rest[x], rest[y] = rest[y], rest[x] })
+		k := 0
+		full := append([]Card{}, board...)
+		for len(full) < 5 {
+			full = append(full, rest[k])
+			k++
+		}
+		mine := bestHand(append(append([]Card{}, me...), full...))
+		res := 1.0
+		for o := 0; o < opp; o++ {
+			ov := bestHand(append([]Card{rest[k], rest[k+1]}, full...))
+			k += 2
+			if ov > mine {
+				res = 0
+				break
+			} else if ov == mine {
+				res = 0.5
+			}
+		}
+		win += res
+	}
+	return win / N
+}
+
+func (g *Holdem) bot(a *App, i int) {
+	p := g.p[i]
+	opp := 0
+	for j, o := range g.p {
+		if j != i && !o.folded {
+			opp++
+		}
+	}
+	eq := g.equity(i)
+	hu := math.Pow(eq, 1/float64(opp))
+	potNow := g.pot
+	for _, o := range g.p {
+		potNow += o.bet
+	}
+	need := min(g.curBet-p.bet, p.stack)
+	r := rand.Float64()
+	size := func(f float64) int64 {
+		v := int64(float64(potNow)*f)/5*5 + g.curBet
+		return max(v, g.curBet+g.minRaise)
+	}
+	if need <= 0 {
+		switch {
+		case hu > 0.72 || (hu > 0.6 && r < 0.5):
+			g.do(a, i, 2, size(0.5+r*0.4))
+		case r < 0.07:
+			g.do(a, i, 2, size(0.5))
+		default:
+			g.do(a, i, 1, 0)
+		}
+		return
+	}
+	odds := float64(need) / float64(potNow+need)
+	big := float64(need) > float64(p.stack)*0.4
+	switch {
+	case hu > 0.82 && r < 0.65:
+		g.do(a, i, 2, size(0.7+r*0.5))
+	case big && hu < 0.6:
+		g.do(a, i, 0, 0)
+	case eq > odds*1.05 || (g.stage == 0 && need <= heBB && hu > 0.45):
+		g.do(a, i, 1, 0)
+	case r < 0.03:
+		g.do(a, i, 2, size(0.8))
+	default:
+		g.do(a, i, 0, 0)
+	}
+}
+
+func (g *Holdem) Frame(a *App) {
+	if a.topBar("Texas Hold'em") {
+		a.setScene(a.menu)
+		return
+	}
+	if g.stage == -1 {
+		g.p[0].stack = a.bal
+	}
+	// pot
+	potNow := g.pot
+	for _, p := range g.p {
+		potNow += p.bet
+	}
+	if potNow > 0 || g.stage >= 0 {
+		chipStack(640, 96, 20, potNow)
+		otxt(fmtN(potNow), 640, 152, 52, cWhite, 0)
+	}
+	rowLayout(g.board, 640, 290, 118)
+	drawAll(a, g.board)
+	if g.stage == -1 && len(g.board) == 0 && g.msg == "" {
+		otxt("Blinds 5 / 10", 640, 300, 30, rgba(255, 255, 255, 120), 0)
+	}
+	// seats
+	for i, p := range g.p {
+		me := i == 0
+		sc, gap, rt := 0.72, 34.0, 0.16
+		if me {
+			sc, gap, rt = 1.0, 58, 0.14
+		}
+		for k, c := range p.cs {
+			s := float64(k)*2 - 1
+			c.tx, c.ty, c.sc, c.rot = p.x+s*gap/2, p.y-70*sc-10+math.Abs(s)*0, sc, s*rt
+			if me {
+				c.ty = p.y - 58
+			}
+			c.draw(a)
+		}
+		py := p.y
+		if me {
+			py = p.y + 14
+		}
+		w := 150.0
+		if me {
+			w = 190
+		}
+		if g.stage >= 0 && g.stage < 4 && g.turn == i && !g.waiting {
+			sprite(fmt.Sprint("turn|", w), p.x-w/2-9, py-9, w+18, 92, func() { rrectS(4, 4, w+10, 84, 8, 4, cGold) })
+		}
+		plaque(p.x, py, w, fmtN(p.stack), p.name, me)
+		if g.dealer == i && (g.stage >= 0 || len(g.board) > 0) {
+			dx := p.x + w/2 + 6
+			sprite("dbtn", dx-18, py+38, 36, 36, func() {
+				circle(18, 18, 17, rgb(205, 20, 20))
+				circle(18, 18, 12, cWhite)
+				txt("D", 18, 18, 18, cBlack, 0)
+			})
+		}
+		// bet chips toward the middle
+		bx, by := p.x+(640-p.x)*0.28, p.y+(330-p.y)*0.28-40
+		if me {
+			bx, by = 830, 520
+		}
+		if p.bet > 0 {
+			chipStack(bx, by, 15, p.bet)
+			otxt(fmtN(p.bet), bx, by+28, 18, cWhite, 0)
+		}
+		if p.act != "" && (a.now-p.actT < 1.6 || p.folded || p.allin) && g.stage >= 0 && g.stage < 4 {
+			ay := py + 92
+			if me {
+				ay = py - 172
+			}
+			pill(p.act, p.x, ay, 20, rgba(0, 0, 0, 170), cGold)
+		}
+		if g.stage == 4 || (g.stage == -1 && p.won > 0) {
+			if !p.folded && len(p.cs) == 2 && p.cs[0].up && len(g.board) == 5 {
+				ay := py + 92
+				if me {
+					ay = py - 172
+				}
+				hn := handName(p.score)
+				c := rgba(0, 0, 0, 170)
+				if p.won > 0 {
+					c = rgba(150, 110, 0, 230)
+				}
+				pill(hn, p.x, ay, 20, c, cWhite)
+			}
+		}
+	}
+	banner(g.msg, 140, 32, g.msgC)
+
+	if g.stage == -1 {
+		if a.button("Deal", 530, 640, 220, 60, !a.busy() && a.bal > 0) {
+			g.start(a)
+		}
+		return
+	}
+	if g.stage > 3 || g.waiting {
+		return
+	}
+	if g.turn != 0 {
+		if !a.busy() {
+			i := g.turn
+			d := 0.75
+			if g.p[0].folded {
+				d = 0.35
+			}
+			a.after(d, func() {
+				if g.stage >= 0 && g.stage <= 3 && g.turn == i && !g.waiting {
+					g.bot(a, i)
+				}
+			})
+		}
+		return
+	}
+	if a.busy() {
+		return
+	}
+	p := g.p[0]
+	need := min(g.curBet-p.bet, p.stack)
+	maxTo := p.bet + p.stack
+	minTo := g.minTo()
+	g.raiseTo = max(minTo, min(g.raiseTo, maxTo))
+	if a.button("Fold", 90, 640, 180, 60, true) {
+		g.do(a, 0, 0, 0)
+		return
+	}
+	cl := "Check"
+	if need > 0 {
+		cl = "Call " + fmtN(need)
+	}
+	if a.button(cl, 285, 640, 200, 60, true) {
+		g.do(a, 0, 1, 0)
+		return
+	}
+	canRaise := maxTo > g.curBet
+	if !canRaise {
+		return
+	}
+	rl := "Raise to "
+	if g.curBet == 0 {
+		rl = "Bet "
+	}
+	if g.raiseTo == maxTo {
+		rl = "All in "
+	}
+	potNow += need
+	if a.button("-", 930, 592, 46, 40, g.raiseTo > minTo) {
+		g.raiseTo = max(minTo, g.raiseTo-heBB)
+	}
+	if a.button("+", 982, 592, 46, 40, g.raiseTo < maxTo) {
+		g.raiseTo = min(maxTo, g.raiseTo+heBB)
+	}
+	if a.button("1/2 Pot", 1034, 592, 80, 40, true) {
+		g.raiseTo = max(minTo, min(maxTo, g.curBet+potNow/2))
+	}
+	if a.button("Pot", 1120, 592, 60, 40, true) {
+		g.raiseTo = max(minTo, min(maxTo, g.curBet+potNow))
+	}
+	if a.button("Max", 1186, 592, 64, 40, true) {
+		g.raiseTo = maxTo
+	}
+	if a.button(rl+fmtN(g.raiseTo), 930, 640, 320, 60, true) {
+		g.do(a, 0, 2, g.raiseTo)
+	}
+}
