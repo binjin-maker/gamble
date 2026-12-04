@@ -40,7 +40,7 @@ func TestEval(t *testing.T) {
 }
 
 func TestHoldem(t *testing.T) {
-	a := &App{bal: 500, hook: func(*App) {}}
+	a := &App{bal: 500, hook: func(*App) {}, seen: map[string]bool{}}
 	g := newHoldem(a).(*Holdem)
 	hands := 0
 	var before int64

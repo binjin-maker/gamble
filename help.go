@@ -1,0 +1,142 @@
+package main
+
+import "fmt"
+
+var helpText = map[string][]string{
+	"Texas Hold'em": {
+		"Make the best five-card hand from your 2 cards plus the 5 on the board.",
+		"Blinds are 5 / 10. On your turn: Fold, Check / Call, or Raise.",
+		"The - + 1/2 Pot, Pot and Max buttons size your raise.",
+		"Your stack is your buckaroos. Bots rebuy when they bust.",
+	},
+	"Blackjack": {
+		"Get closer to 21 than the dealer without going over.",
+		"Face cards count 10, aces count 1 or 11.",
+		"Hit takes a card, Stand ends your turn.",
+		"Double doubles your bet for exactly one more card. Split splits a pair.",
+		"Blackjack pays 3 to 2. Dealer stands on 17.",
+	},
+	"Video Poker": {
+		"Jacks or Better. Set a bet and Deal to get five cards.",
+		"Click the cards you want to keep, then Draw to replace the rest.",
+		"A pair of jacks or better pays. The table up top shows every payout.",
+	},
+	"Three Card Poker": {
+		"Bet the ante and get three cards. Fold, or Play by matching your ante.",
+		"The dealer needs queen high or better to qualify.",
+		"Ranks: straight flush, three of a kind, straight, flush, pair, high card.",
+		"Pair Plus is a side bet that pays whenever you hold a pair or better.",
+	},
+	"Baccarat": {
+		"Bet on Player, Banker or Tie. The hand closest to 9 wins.",
+		"Tens and faces count 0, aces 1. Only the last digit of the total counts.",
+		"Third cards are drawn automatically by the house rules.",
+	},
+	"Casino War": {
+		"One card each. High card wins even money, aces are high.",
+		"On a tie, Surrender for half your bet back or Go to War by doubling it.",
+		"Win or tie the war and the raise pays 1 to 1.",
+	},
+	"Hi-Lo": {
+		"Guess whether the next card is higher or lower. Aces are high.",
+		"Each right guess multiplies the pot by the number on the button.",
+		"Cash out any time after your first win. A wrong guess loses the pot.",
+		"Same rank is a push and you go again.",
+	},
+	"Red Dog": {
+		"Two cards are dealt. You win if the third lands between them.",
+		"The tighter the spread, the bigger the payout. Raise to double up.",
+		"Consecutive cards push. A pair pays 11 to 1 if the third makes trips.",
+	},
+	"Roulette": {
+		"Pick a chip, then click numbers or outside bets to place it.",
+		"A single number pays 35 to 1. Dozens and columns pay 2 to 1.",
+		"Red / Black, Odd / Even and 1-18 / 19-36 pay 1 to 1.",
+		"Hit Spin when your bets are down. Rebet repeats your last layout.",
+	},
+	"Slots": {
+		"Set a bet and Spin. Only the center line counts.",
+		"Three of a kind pays the amount on the pay table.",
+		"Cherries also pay with just one or two on the line.",
+	},
+	"Craps": {
+		"Pass Line: on the first roll 7 or 11 wins, 2, 3 or 12 loses.",
+		"Any other number becomes the point. Roll it again before a 7 to win.",
+		"Don't Pass is the opposite bet (12 pushes).",
+		"Field, Any 7 and Any Craps are one-roll bets.",
+	},
+	"Keno": {
+		"Pick 1 to 10 numbers, or use Quick Pick.",
+		"20 of the 80 numbers are drawn. The more of yours that hit, the more you win.",
+		"The table on the right shows the payouts for your number of picks.",
+	},
+}
+
+// modal draws a dimmed panel; returns the panel's top y.
+func modalPanel(key string, h float64, title string, lines []string) float64 {
+	y := (H - h) / 2
+	rect(-2000, -2000, 6000, 6000, rgba(0, 0, 0, 150))
+	spriteAbs(key, 250, y-6, 780, h+12, func() {
+		rrect(256, y, 768, h, 20, rgb(20, 60, 28))
+		rrectS(256, y, 768, h, 20, 4, cGold)
+		otxtRaw(title, 640, y+50, 44, cGold, 0)
+		for i, l := range lines {
+			txt(l, 640, y+108+float64(i)*32, 20, cWhite, 0)
+		}
+	})
+	return y
+}
+
+func (a *App) drawHelp() {
+	lines := append([]string{}, helpText[a.helpOpen]...)
+	lines = append(lines, "", "Heads up: leaving for the lobby mid-game forfeits your current bet.")
+	h := 190 + float64(len(lines))*32
+	y := modalPanel("help|"+a.helpOpen, h, a.helpOpen, lines)
+	if a.button("Got it", 540, y+h-84, 200, 58, true) {
+		a.helpOpen = ""
+	}
+}
+
+func (a *App) drawConfirm() {
+	y := modalPanel("leave", 250, "Leave the table?", []string{"You're in the middle of a game.", "If you leave now you lose your current bet."})
+	if a.button("Stay", 420, y+170, 200, 58, true) {
+		a.confirm = false
+	} else if a.button("Leave", 660, y+170, 200, 58, true) {
+		a.confirm = false
+		a.setScene(a.menu)
+	}
+}
+
+func (a *App) tryLeave() bool {
+	if a.scene.Idle() && !a.busy() {
+		return true
+	}
+	a.confirm = true
+	return false
+}
+
+func (a *App) helpButton(title string) {
+	if _, ok := helpText[title]; !ok {
+		return
+	}
+	if !a.seen[title] {
+		a.seen[title] = true
+		a.helpOpen = title
+		a.save()
+	}
+	x := 100 + txtW(title, 32) + 18
+	hov := a.hot(x, 26, 36, 36)
+	sprite(fmt.Sprint("helpbtn|", hov), x, 26, 36, 36, func() {
+		c := rgb(14, 14, 14)
+		if hov {
+			c = rgb(70, 70, 70)
+		}
+		circle(18, 18, 17, c)
+		ring(18, 18, 16, 2, cWhite)
+		txt("?", 18, 18, 22, cWhite, 0)
+	})
+	if hov && a.click {
+		a.helpOpen = title
+		sfx("click")
+	}
+}

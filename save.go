@@ -7,8 +7,9 @@ import (
 )
 
 type saveData struct {
-	Bal   int64 `json:"buckaroos"`
-	Sound bool  `json:"sound"`
+	Bal   int64    `json:"buckaroos"`
+	Sound bool     `json:"sound"`
+	Seen  []string `json:"seen"`
 }
 
 func savePath() string {
@@ -25,6 +26,9 @@ func (a *App) load() {
 		var s saveData
 		if json.Unmarshal(b, &s) == nil {
 			a.bal, a.sound = s.Bal, s.Sound
+			for _, t := range s.Seen {
+				a.seen[t] = true
+			}
 		}
 	}
 	a.savedB, a.savedS = a.bal, a.sound
@@ -37,6 +41,10 @@ func (a *App) save() {
 	}
 	p := savePath()
 	os.MkdirAll(filepath.Dir(p), 0o755)
-	b, _ := json.Marshal(saveData{a.bal, a.sound})
+	var seen []string
+	for t := range a.seen {
+		seen = append(seen, t)
+	}
+	b, _ := json.Marshal(saveData{a.bal, a.sound, seen})
 	os.WriteFile(p, b, 0o644)
 }

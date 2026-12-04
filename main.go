@@ -39,15 +39,18 @@ type App struct {
 	fixedDt           float64
 	q                 Queue
 
-	toast  string
-	toastT float64
-	typed  string
-	savedB int64
-	savedS bool
-	off    *ebiten.Image
-	hook   func(a *App)
-	flies  []*flyChip
-	frames int
+	toast    string
+	toastT   float64
+	typed    string
+	savedB   int64
+	savedS   bool
+	off      *ebiten.Image
+	hook     func(a *App)
+	flies    []*flyChip
+	seen     map[string]bool
+	helpOpen string
+	confirm  bool
+	frames   int
 }
 
 func (a *App) after(d float64, fn func()) {
@@ -126,7 +129,11 @@ func (a *App) Update() error {
 	if inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
 		if ebiten.IsFullscreen() {
 			ebiten.SetFullscreen(false)
-		} else if a.scene != Scene(a.menu) {
+		} else if a.helpOpen != "" {
+			a.helpOpen = ""
+		} else if a.confirm {
+			a.confirm = false
+		} else if a.scene != Scene(a.menu) && a.tryLeave() {
 			a.setScene(a.menu)
 		}
 	}
@@ -183,13 +190,20 @@ func (a *App) Draw(screen *ebiten.Image) {
 
 	broke := a.bal <= 0 && a.scene.Idle() && !a.busy()
 	smx, sclick := a.mx, a.click
-	if broke {
+	modal := broke || a.confirm || a.helpOpen != ""
+	if modal {
 		a.mx, a.click = -9999, false
 	}
 	a.scene.Frame(a)
 	a.drawFlies()
-	if broke {
+	if modal {
 		a.mx, a.click = smx, sclick
+	}
+	if a.helpOpen != "" {
+		a.drawHelp()
+	} else if a.confirm {
+		a.drawConfirm()
+	} else if broke {
 		rect(-2000, -2000, 6000, 6000, rgba(0, 0, 0, 150))
 		rrect(340, 220, 600, 280, 20, rgb(20, 60, 28))
 		rrectS(340, 220, 600, 280, 20, 4, cGold)
@@ -236,9 +250,12 @@ func (a *App) bar(title string, showHome bool) bool {
 		a.sound = !a.sound
 		sfx("click")
 	}
+	if showHome {
+		a.helpButton(title)
+	}
 	if hv && a.click {
 		sfx("click")
-		return true
+		return a.tryLeave()
 	}
 	return false
 }
@@ -279,7 +296,7 @@ func (a *App) barRaw(title string, showHome, hv, hs bool) {
 
 func main() {
 	initGfx()
-	a := &App{bal: 500, sound: true, last: time.Now()}
+	a := &App{bal: 500, sound: true, last: time.Now(), seen: map[string]bool{}}
 	a.load()
 	soundOn = func() bool { return a.sound }
 	a.menu = newMenu()
