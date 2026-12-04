@@ -268,6 +268,9 @@ func (b *BetSel) ui(a *App, on bool) {
 		chipPile(b.sx, b.sy, b.r, b.shown)
 	}
 	otxt("Bet: "+fmtN(b.amt), 34, 598, 30, cWhite, -1)
+	if on && b.amt == 0 {
+		txt("click chips to bet", 150, 600, 17, rgba(255, 255, 255, 170), -1)
+	}
 	for i, d := range chipDenoms {
 		x, y := 62+float64(i)*66, 662.0
 		afford := a.bal-b.amt >= d

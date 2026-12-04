@@ -18,7 +18,7 @@ type Bac struct {
 	wag    int64
 }
 
-func newBac(a *App) Scene { return &Bac{bet: BetSel{amt: 10}} }
+func newBac(a *App) Scene { return &Bac{bet: BetSel{}} }
 func (g *Bac) Idle() bool { return g.phase == 0 }
 
 func bacVal(cs []*vcard) int {
@@ -165,7 +165,7 @@ type War struct {
 	pend       int64
 }
 
-func newWar(a *App) Scene { return &War{bet: BetSel{amt: 10}} }
+func newWar(a *App) Scene { return &War{bet: BetSel{}} }
 func (g *War) Idle() bool { return g.phase == 0 }
 
 func (g *War) Frame(a *App) {
@@ -270,7 +270,7 @@ type HiLo struct {
 	wins  int
 }
 
-func newHiLo(a *App) Scene { return &HiLo{bet: BetSel{amt: 10}} }
+func newHiLo(a *App) Scene { return &HiLo{bet: BetSel{}} }
 func (g *HiLo) Idle() bool { return g.phase == 0 }
 
 func (g *HiLo) Frame(a *App) {
@@ -374,7 +374,7 @@ type RedDog struct {
 	raised int64
 }
 
-func newRedDog(a *App) Scene { return &RedDog{bet: BetSel{amt: 10}} }
+func newRedDog(a *App) Scene { return &RedDog{bet: BetSel{}} }
 func (g *RedDog) Idle() bool { return g.phase == 0 }
 
 func rdPay(spread int) int64 {

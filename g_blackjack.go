@@ -49,7 +49,7 @@ type BJ struct {
 	msgC   col
 }
 
-func newBJ(a *App) Scene { return &BJ{bet: BetSel{amt: 10}, shoe: newDeck(6)} }
+func newBJ(a *App) Scene { return &BJ{bet: BetSel{}, shoe: newDeck(6)} }
 
 func (g *BJ) Idle() bool { return g.phase == 0 }
 

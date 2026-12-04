@@ -589,7 +589,7 @@ type Keno struct {
 }
 
 func newKeno(a *App) Scene {
-	g := &Keno{bet: BetSel{amt: 5}}
+	g := &Keno{bet: BetSel{}}
 	g.bet.at(330, 600, 13, "")
 	return g
 }
@@ -746,7 +746,7 @@ type Slots struct {
 }
 
 func newSlots(a *App) Scene {
-	g := &Slots{bet: BetSel{amt: 5}}
+	g := &Slots{bet: BetSel{}}
 	for r := 0; r < 3; r++ {
 		for s, w := range slotW {
 			for i := 0; i < w; i++ {

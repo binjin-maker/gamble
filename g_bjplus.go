@@ -36,7 +36,7 @@ type BJPlus struct {
 const bpMe = 2
 
 func newBJPlus(a *App) Scene {
-	g := &BJPlus{bet: BetSel{amt: 10}, shoe: newDeck(6), turn: -1}
+	g := &BJPlus{bet: BetSel{}, shoe: newDeck(6), turn: -1}
 	g.s[0] = &bpSeat{name: "Mabel", stack: 500, x: 160, wild: 0.03}
 	g.s[1] = &bpSeat{name: "Duke", stack: 500, x: 480, wild: 0.08}
 	g.s[2] = &bpSeat{name: "You", x: 800, me: true}

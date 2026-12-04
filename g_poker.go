@@ -19,7 +19,7 @@ type VP struct {
 	deck  *Deck
 }
 
-func newVP(a *App) Scene { return &VP{bet: BetSel{amt: 5}, hit: -1} }
+func newVP(a *App) Scene { return &VP{bet: BetSel{}, hit: -1} }
 func (g *VP) Idle() bool { return g.phase == 0 }
 
 func vpRank(cs []*vcard) int {
@@ -158,7 +158,7 @@ type TCP struct {
 	played bool
 }
 
-func newTCP(a *App) Scene { return &TCP{bet: BetSel{amt: 10}} }
+func newTCP(a *App) Scene { return &TCP{bet: BetSel{}} }
 func (g *TCP) Idle() bool { return g.phase == 0 }
 
 func cardsOf(v []*vcard) []Card {
