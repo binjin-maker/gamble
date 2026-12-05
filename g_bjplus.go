@@ -66,7 +66,7 @@ func (g *BJPlus) cDeal(a *App) {
 			a.bal -= ante
 		} else {
 			if s.stack < ante*2 {
-				buy := max(500, ante*10) - s.stack
+				buy := max(botStack(s.name), ante*10) - s.stack
 				s.stack += buy
 				g.rebuys += buy
 				g.speak(a, i, pick("Reloading. ", "Back in. ", "More chips. ")+fmtN(s.stack)+".")
@@ -242,10 +242,10 @@ func (g *BJPlus) cSettle(a *App) {
 
 func newBJPlus(a *App) Scene {
 	g := &BJPlus{bet: BetSel{}, shoe: newDeck(6), turn: -1}
-	g.s[0] = &bpSeat{name: "Mabel", stack: 500, x: 160, wild: 0.03}
-	g.s[1] = &bpSeat{name: "Duke", stack: 500, x: 480, wild: 0.08}
+	g.s[0] = &bpSeat{name: "Mabel", stack: botStack("Mabel"), x: 160, wild: 0.03}
+	g.s[1] = &bpSeat{name: "Duke", stack: botStack("Duke"), x: 480, wild: 0.08}
 	g.s[2] = &bpSeat{name: "You", x: 800, me: true}
-	g.s[3] = &bpSeat{name: "Lucky", stack: 500, x: 1120, wild: 0.2}
+	g.s[3] = &bpSeat{name: "Lucky", stack: botStack("Lucky"), x: 1120, wild: 0.2}
 	g.bet.at(800, 312, 15, "")
 	return g
 }
@@ -285,7 +285,7 @@ func (g *BJPlus) seatCard(s *bpSeat) *vcard {
 		c.sc = 0.72
 		return c
 	}
-	return house(g.card(true))
+	return botCard(g.card(true), s.name)
 }
 
 func (g *BJPlus) deal(a *App) {
@@ -301,7 +301,7 @@ func (g *BJPlus) deal(a *App) {
 			continue
 		}
 		if s.stack < 10 {
-			s.stack = 500
+			s.stack = max(botStack(s.name), s.bet*10)
 			g.speak(a, i, pick("Reloading.", "Back in.", "One more stack."))
 		}
 		opts := []int64{25, 25, 50, 50, 75, 100, 100, 150}

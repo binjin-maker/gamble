@@ -51,8 +51,8 @@ var suitNames = []string{"Clubs", "Diamonds", "Hearts", "Spades"}
 func newCrazy8(a *App) Scene {
 	g := &Crazy8{turn: -1, first: rand.Intn(3)}
 	g.s[0] = &c8Seat{name: "You", x: 640, y: 556, me: true}
-	g.s[1] = &c8Seat{name: "Mabel", stack: 500, x: 200, y: 300}
-	g.s[2] = &c8Seat{name: "Duke", stack: 500, x: 1080, y: 300}
+	g.s[1] = &c8Seat{name: "Mabel", stack: botStack("Mabel"), x: 200, y: 300}
+	g.s[2] = &c8Seat{name: "Duke", stack: botStack("Duke"), x: 1080, y: 300}
 	g.bet.at(150, 500, 18, "ANTE")
 	return g
 }
@@ -79,7 +79,7 @@ func (g *Crazy8) put(a *App, i int, amt int64, delay float64) {
 		fx, fy = 150, 500
 	} else {
 		if s.stack < amt {
-			top := 500 * (1 + (amt-s.stack)/500)
+			top := botStack(s.name) * (1 + (amt-s.stack)/botStack(s.name))
 			s.stack += top
 			g.rebuys += top
 			g.speak(a, i, pick("Reloading.", "Buying back in.", "More chips."))
@@ -111,7 +111,7 @@ func (g *Crazy8) take(i int) bool {
 	g.stock = g.stock[:len(g.stock)-1]
 	c.x, c.y, c.sc = c8StockX, c8Y, 0.82
 	if !s.me {
-		house(c)
+		botCard(c, s.name)
 	}
 	s.cs = append(s.cs, c)
 	if s.me {

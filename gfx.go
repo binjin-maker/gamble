@@ -324,6 +324,7 @@ var skins = []Skin{
 	{"Neon", 6000, rgb(18, 11, 34), rgb(32, 15, 58), rgb(255, 70, 205), rgb(70, 232, 255), rgb(44, 12, 86), rgb(22, 6, 48), rgb(255, 70, 205)},
 	{"Ice", 10000, rgb(236, 248, 255), rgb(204, 232, 250), rgb(230, 60, 95), rgb(22, 72, 132), rgb(122, 202, 240), rgb(72, 162, 216), rgb(255, 255, 255)},
 	{"Pure Gold", 100000, rgb(246, 202, 72), rgb(226, 172, 40), rgb(150, 28, 20), rgb(74, 46, 0), rgb(232, 182, 44), rgb(190, 136, 14), rgb(255, 242, 176)},
+	{"Diamond", 500000, rgb(232, 246, 255), rgb(206, 232, 252), rgb(196, 16, 70), rgb(14, 40, 104), rgb(150, 215, 250), rgb(90, 170, 235), rgb(255, 255, 255)},
 }
 
 var curSkin int
@@ -477,6 +478,10 @@ func renderCard(id int, k Skin) {
 		renderGold(id, k)
 		return
 	}
+	if k.name == "Diamond" {
+		renderDiamond(id, k)
+		return
+	}
 	rrect(0, 0, CW, CH, 11, rgba(60, 60, 60, 200))
 	if id == 52 {
 		rrect(1, 1, CW-2, CH-2, 10, k.bord)
@@ -528,6 +533,75 @@ func renderCard(id int, k Skin) {
 	fillP(suitPath(s, 55, 104, 76), c)
 }
 
+// gemFacets cuts the whole card like a brilliant: wedges fanning out from the middle.
+func gemFacets(a uint8) {
+	edge := [][2]float64{{0, 0}, {36, 0}, {74, 0}, {110, 0}, {110, 40}, {110, 77}, {110, 114}, {110, 154}, {74, 154}, {36, 154}, {0, 154}, {0, 114}, {0, 77}, {0, 40}}
+	tint := []col{rgba(255, 255, 255, a), rgba(150, 205, 255, a), rgba(225, 210, 255, a), rgba(120, 190, 250, a), rgba(255, 220, 240, a), rgba(190, 240, 255, a), rgba(100, 160, 240, a)}
+	for i := range edge {
+		p, q := edge[i], edge[(i+1)%len(edge)]
+		poly(tint[(i*3)%len(tint)], 55, 77, p[0], p[1], q[0], q[1])
+		line(55, 77, p[0], p[1], 0.8, rgba(255, 255, 255, a))
+	}
+}
+
+// gem draws a cut diamond seen from the side.
+func gem(cx, cy, w float64, body, lite, dark, ln col) {
+	h := w * 0.3
+	poly(body, cx-w/2, cy-h*0.2, cx-w*0.3, cy-h, cx+w*0.3, cy-h, cx+w/2, cy-h*0.2, cx, cy+w*0.62)
+	poly(lite, cx-w*0.3, cy-h, cx+w*0.3, cy-h, cx+w*0.16, cy-h*0.2, cx-w*0.16, cy-h*0.2)
+	poly(dark, cx+w*0.16, cy-h*0.2, cx+w/2, cy-h*0.2, cx, cy+w*0.62)
+	poly(lite, cx-w*0.16, cy-h*0.2, cx+w*0.16, cy-h*0.2, cx, cy+w*0.62)
+	line(cx-w/2, cy-h*0.2, cx+w/2, cy-h*0.2, 1.2, ln)
+	for _, d := range []float64{-0.3, -0.16, 0.16, 0.3} {
+		line(cx+w*d, cy-h, cx+w*d*0.55/0.3*0.3, cy-h*0.2, 1, ln)
+	}
+	line(cx-w*0.16, cy-h*0.2, cx, cy+w*0.62, 1, ln)
+	line(cx+w*0.16, cy-h*0.2, cx, cy+w*0.62, 1, ln)
+}
+
+func renderDiamond(id int, k Skin) {
+	rrect(0, 0, CW, CH, 11, rgb(60, 120, 190))
+	if id == 52 {
+		rrect(1, 1, CW-2, CH-2, 10, rgb(34, 92, 186))
+		gemFacets(46)
+		rrectS(3, 3, CW-6, CH-6, 9, 3, cWhite)
+		rrectS(8, 8, CW-16, CH-16, 5, 1.2, rgba(190, 235, 255, 220))
+		gem(55, 68, 62, rgb(205, 238, 255), cWhite, rgb(120, 190, 245), rgb(30, 90, 170))
+		for _, p := range [][2]float64{{18, 20}, {92, 20}, {18, 134}, {92, 134}} {
+			star(p[0], p[1], 6, cWhite)
+		}
+		cardMask()
+		return
+	}
+	rrect(1, 1, CW-2, CH-2, 10, k.face)
+	gemFacets(120)
+	// a clear "table" in the middle keeps the pips readable
+	poly(rgba(244, 251, 255, 170), 22, 20, 88, 20, 100, 44, 100, 112, 88, 136, 22, 136, 10, 112, 10, 44)
+	rrectS(2.5, 2.5, CW-5, CH-5, 9, 3, cWhite)
+	rrectS(6.5, 6.5, CW-13, CH-13, 6, 1.2, rgba(120, 190, 245, 230))
+	r, s := id%13, id/13
+	c, hi := k.blk, rgba(170, 215, 255, 170)
+	if s == 1 || s == 2 {
+		c, hi = k.red, rgba(255, 185, 215, 170)
+	}
+	rs := rankStr[r]
+	if r == 8 {
+		txt(rs, 9, 27, 32, cWhite, -1)
+		txt(rs, 8, 26, 32, c, -1)
+	} else {
+		txt(rs, 12, 27, 36, cWhite, -1)
+		txt(rs, 11, 26, 36, c, -1)
+	}
+	fillP(suitPath(s, 23, 58, 21), c)
+	fillP(suitPath(s, 82, 29, 34), c)
+	fillP(suitPath(s, 55, 105, 78), cWhite)
+	fillP(suitPath(s, 55, 104, 70), c)
+	fillP(suitPathEx(s, 53, 98, 42, false), hi)
+	star(92, 138, 5, cWhite)
+	star(16, 140, 4, cWhite)
+	cardMask()
+}
+
 func cardImg(skin, id int) *ebiten.Image {
 	if cardCacheS != S {
 		for _, im := range cardCache {
@@ -573,12 +647,18 @@ func drawCardS(skin, id int, cx, cy, sc, rot, xs float64, tint float64) {
 		op.ColorScale.Scale(float32(tint), float32(tint), float32(tint), 1)
 	}
 	scr.DrawImage(im, op)
-	if skins[skin].name == "Pure Gold" && xs > 0.6 {
+	dia := skins[skin].name == "Diamond"
+	if (skins[skin].name == "Pure Gold" || dia) && xs > 0.6 {
 		// a wave of light rolls across every gold card on the table
 		if g := math.Sin(iceClock*2.2 - cx*0.012 - cy*0.006); g > 0.55 {
 			fl := base(0, 0)
 			fl.Blend = ebiten.BlendLighter
 			fl.ColorScale.ScaleAlpha(float32((g - 0.55) * 0.9))
+			if dia {
+				// the flash runs through the spectrum like light through a stone
+				h := hsv(iceClock*0.35 + cx*0.0012)
+				fl.ColorScale.Scale(0.55+float32(h.R)/570, 0.55+float32(h.G)/570, 0.55+float32(h.B)/570, 1)
+			}
 			scr.DrawImage(im, fl)
 		}
 		st := spriteImg("pstar", 32, 32, func() {
@@ -593,12 +673,20 @@ func drawCardS(skin, id int, cx, cy, sc, rot, xs float64, tint float64) {
 			o := &ebiten.DrawImageOptions{Filter: ebiten.FilterLinear, Blend: ebiten.BlendLighter}
 			o.GeoM.Translate(-sprPad-16*S, -sprPad-16*S)
 			f := (0.4 + 0.5*tw) * sc
+			if dia {
+				f *= 1.35
+			}
 			o.GeoM.Scale(f, f)
 			o.GeoM.Rotate(iceClock * 0.9)
 			o.GeoM.Translate(p[0]*S*sc*xs, p[1]*S*sc)
 			o.GeoM.Rotate(rot)
 			o.GeoM.Translate(float64(X(cx)), float64(Y(cy)))
-			o.ColorScale.Scale(1, 0.93, 0.6, 1)
+			if dia {
+				h := hsv(iceClock*0.5 + float64(i)*0.17)
+				o.ColorScale.Scale(0.6+float32(h.R)/640, 0.6+float32(h.G)/640, 0.6+float32(h.B)/640, 1)
+			} else {
+				o.ColorScale.Scale(1, 0.93, 0.6, 1)
+			}
 			o.ColorScale.ScaleAlpha(float32(tw))
 			scr.DrawImage(st, o)
 		}
@@ -935,7 +1023,7 @@ func feltBG() {
 	w, h := float32(b.Dx()), float32(b.Dy())
 	cx, cy := w/2, h*0.46
 	rad := float32(math.Hypot(float64(w), float64(h))) * 0.62
-	in, out := [3]float32{0.07, 0.46, 0.13}, [3]float32{0.01, 0.2, 0.05}
+	in, out := tbl().in, tbl().out
 	vs := []ebiten.Vertex{{DstX: cx, DstY: cy, SrcX: 1, SrcY: 1, ColorR: in[0], ColorG: in[1], ColorB: in[2], ColorA: 1}}
 	var is []uint16
 	const n = 48
@@ -946,7 +1034,7 @@ func feltBG() {
 			is = append(is, 0, uint16(i), uint16(i+1))
 		}
 	}
-	scr.Fill(rgb(3, 51, 13))
+	scr.Fill(tbl().base)
 	scr.DrawTriangles(vs, is, whitePx, nil)
 }
 

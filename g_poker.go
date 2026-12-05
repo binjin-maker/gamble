@@ -249,7 +249,7 @@ func (g *TCP) Frame(a *App) {
 		if g.pp {
 			need += g.bet.amt
 		}
-		if a.button("Deal", 900, 636, 220, 64, idle && g.bet.amt > 0 && need <= a.bal) {
+		if a.button("Deal", 900, 636, 220, 64, idle && g.bet.ok(a) && need <= a.bal) {
 			g.ante, g.ppBet = g.bet.amt, 0
 			if g.pp {
 				g.ppBet = g.ante

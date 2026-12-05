@@ -223,16 +223,25 @@ func newMenu() *Menu {
 }
 
 func (m *Menu) Frame(a *App) {
+	t := tbl()
 	otxt("GAMBLR", 640, 50, 62, cGold, 0)
-	txt("no stakes  ·  just buckaroos", 640, 94, 18, rgba(255, 255, 255, 170), 0)
+	txt(t.blurb, 640, 94, 18, rgba(255, 255, 255, 170), 0)
 	a.topBarMenu()
 	if a.button("Shop", 22, 20, 150, 52, true) {
 		a.setScene(&Shop{})
 		return
 	}
-	for i, it := range m.items {
-		x, y := 46+float64(i%6)*200, 122+float64(i/6)*178
-		if rem := len(m.items) % 6; rem != 0 && i >= len(m.items)-rem {
+	var items []menuItem
+	for _, it := range m.items {
+		if t.has(it.name) {
+			items = append(items, it)
+		}
+	}
+	rows := (len(items) + 5) / 6
+	y0 := 122 + float64(3-rows)*89
+	for i, it := range items {
+		x, y := 46+float64(i%6)*200, y0+float64(i/6)*178
+		if rem := len(items) % 6; rem != 0 && i >= len(items)-rem {
 			x += float64(6-rem) * 200 / 2
 		}
 		hov := a.hot(x, y, tileW, tileH)
@@ -240,7 +249,7 @@ func (m *Menu) Frame(a *App) {
 			y -= 4
 		}
 		sprite("tileshadow", x-4, y-4, tileW+8, tileH+14, func() { rrect(4, 10, tileW, tileH, 16, rgba(0, 0, 0, 90)) })
-		sprite(fmt.Sprint("tile|", i, hov, curSkin), x-4, y-4, tileW+8, tileH+8, func() {
+		sprite(fmt.Sprint("tile|", it.name, hov, curSkin), x-4, y-4, tileW+8, tileH+8, func() {
 			rrect(4, 4, tileW, tileH, 16, it.bg)
 			it.icon(4+tileW/2, 4+60)
 			rect(4, 4+118, tileW, tileH-118, rgba(0, 0, 0, 110))
@@ -264,8 +273,26 @@ func (m *Menu) Frame(a *App) {
 		})
 		if hov && a.click {
 			sfx("click")
+			rollBotSkins()
 			a.setScene(it.mk(a))
 			return
+		}
+	}
+	// pick a room
+	for i := range tables {
+		x, open := 373+float64(i)*182, a.tableOpen(i)
+		name := tables[i].name
+		if !open {
+			name += "  (locked)"
+		}
+		if i == curTable {
+			pill(name, x+85, 688, 20, cGold, cBlack)
+		} else if a.button(name, x, 670, 170, 36, true) {
+			if open {
+				curTable = i
+			} else {
+				a.say(tables[i].lock)
+			}
 		}
 	}
 	st, _ := updStatus()

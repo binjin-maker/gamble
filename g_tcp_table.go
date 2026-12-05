@@ -37,7 +37,7 @@ func (g *TCP) tDeal(a *App) {
 					c = newV(d.draw(), 0, 0, false)
 				}
 				if !s.me {
-					house(c)
+					botCard(c, s.name)
 				}
 				s.cs = append(s.cs, c)
 			})
@@ -278,7 +278,7 @@ func (g *TCP) tableFrame(a *App) {
 		if g.pp {
 			need += g.bet.amt
 		}
-		if a.button("Deal", 900, 636, 220, 64, idle && g.bet.amt > 0 && need <= a.bal) {
+		if a.button("Deal", 900, 636, 220, 64, idle && g.bet.ok(a) && need <= a.bal) {
 			g.tDeal(a)
 		}
 		if idle && g.bet.amt > 0 && need > a.bal {

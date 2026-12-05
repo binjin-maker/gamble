@@ -30,7 +30,7 @@ type pSeat struct {
 func fitSeats(old []*pSeat, nb int, meX, meY float64) []*pSeat {
 	out := []*pSeat{{name: "You", me: true, x: meX, y: meY}}
 	for i := 0; i < nb; i++ {
-		s := &pSeat{name: botNames[i], stack: 500}
+		s := &pSeat{name: botNames[i], stack: botStack(botNames[i])}
 		if i+1 < len(old) {
 			s.stack = old[i+1].stack
 		}
@@ -86,7 +86,7 @@ func (s *pSeat) rebuy(a *App, need, target int64) int64 {
 	if s.me || s.stack >= need {
 		return 0
 	}
-	buy := max(500, target) - s.stack
+	buy := max(botStack(s.name), target) - s.stack
 	s.stack += buy
 	s.speak(a, pick("Reloading. ", "Buying back in. ", "More chips. ")+fmtN(s.stack)+".")
 	return buy

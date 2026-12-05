@@ -56,8 +56,8 @@ const wtMaxRaises = 4
 func newWatattac(a *App) Scene {
 	g := &Watattac{turn: -1, first: rand.Intn(3), mult: 1}
 	g.s[0] = &wtSeat{name: "You", x: 640, y: 548, me: true}
-	g.s[1] = &wtSeat{name: "Mabel", stack: 500, x: 210, y: 300}
-	g.s[2] = &wtSeat{name: "Duke", stack: 500, x: 1070, y: 300}
+	g.s[1] = &wtSeat{name: "Mabel", stack: botStack("Mabel"), x: 210, y: 300}
+	g.s[2] = &wtSeat{name: "Duke", stack: botStack("Duke"), x: 1070, y: 300}
 	g.bet.at(900, 500, 18, "ANTE")
 	return g
 }
@@ -183,7 +183,7 @@ func (g *Watattac) give(i int) {
 		c = newV(g.deck.draw(), 0, 0, s.me || len(s.cs) >= 2)
 	}
 	if !s.me {
-		house(c)
+		botCard(c, s.name)
 	}
 	s.cs = append(s.cs, c)
 	if s.me && g.mid != nil {
@@ -251,7 +251,7 @@ func (g *Watattac) deal(a *App) {
 		s.raised, s.manual = false, false
 		// bots only rebuy between hands, and only when they can't cover the ante
 		if !s.me && s.stack < g.ante {
-			buy := max(500, g.ante*8) - s.stack
+			buy := max(botStack(s.name), g.ante*8) - s.stack
 			s.stack += buy
 			g.rebuys += buy
 			g.speak(a, i, pick("Reloading. ", "Buying back in. ", "More chips. ")+fmtN(s.stack)+".")

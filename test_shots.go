@@ -48,6 +48,7 @@ func setupTest(a *App) {
 		num := func(k int) float64 { v, _ := strconv.ParseFloat(f[k], 64); return v }
 		switch f[0] {
 		case "scene":
+			rollBotSkins()
 			a.setScene(a.menu.items[int(num(1))].mk(a))
 		case "shop":
 			a.setScene(&Shop{})
@@ -72,6 +73,13 @@ func setupTest(a *App) {
 			a.down = true
 		case "release":
 			a.down = false
+		case "table":
+			curTable = int(num(1))
+		case "own":
+			a.owned[int(num(1))] = true
+		case "skin":
+			a.skin, curSkin = int(num(1)), int(num(1))
+			a.owned[a.skin] = true
 		case "menu":
 			a.setScene(a.menu)
 		case "bal":

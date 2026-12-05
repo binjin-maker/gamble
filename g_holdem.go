@@ -7,7 +7,7 @@ import (
 	"sort"
 )
 
-const heBB = 10
+var heBB int64 = 10 // big blind, set by the table
 
 type hePlayer struct {
 	name          string
@@ -145,11 +145,12 @@ type Holdem struct {
 }
 
 func newHoldem(a *App) Scene {
+	heBB = tbl().blind
 	g := &Holdem{stage: -1, dealer: rand.Intn(4)}
 	g.p[0] = &hePlayer{name: "You", x: 640, y: 525}
-	g.p[1] = &hePlayer{name: "Mabel", stack: 500, x: 175, y: 215}
-	g.p[2] = &hePlayer{name: "Duke", stack: 500, x: 1105, y: 215}
-	g.p[3] = &hePlayer{name: "Lucky", stack: 500, x: 1105, y: 455}
+	g.p[1] = &hePlayer{name: "Mabel", stack: botStack("Mabel"), x: 175, y: 215}
+	g.p[2] = &hePlayer{name: "Duke", stack: botStack("Duke"), x: 1105, y: 215}
+	g.p[3] = &hePlayer{name: "Lucky", stack: botStack("Lucky"), x: 1105, y: 455}
 	return g
 }
 
@@ -180,7 +181,7 @@ func (g *Holdem) start(a *App) {
 	for i, p := range g.p {
 		rebuy := i > 0 && p.stack < heBB*2
 		if rebuy {
-			p.stack = 500
+			p.stack = botStack(p.name)
 		}
 		p.say = ""
 		if rebuy {
@@ -206,7 +207,7 @@ func (g *Holdem) start(a *App) {
 					c = newV(g.deck.draw(), 0, 0, false)
 				}
 				if i != 0 {
-					house(c)
+					botCard(c, g.p[i].name)
 				}
 				g.p[i].cs = append(g.p[i].cs, c)
 			})
@@ -621,7 +622,7 @@ func (g *Holdem) Frame(a *App) {
 	rowLayout(g.board, 640, 290, 118)
 	drawAll(a, g.board)
 	if g.stage == -1 && len(g.board) == 0 && g.msg == "" {
-		otxt("Blinds 5 / 10", 640, 300, 30, rgba(255, 255, 255, 120), 0)
+		otxt("Blinds "+fmtN(heBB/2)+" / "+fmtN(heBB), 640, 300, 30, rgba(255, 255, 255, 120), 0)
 	}
 	// seats
 	for i, p := range g.p {

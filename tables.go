@@ -1,0 +1,149 @@
+package main
+
+import "math/rand"
+
+// Tables are the rooms of the casino. Each has its own crowd, stakes, look and set of games.
+type Table struct {
+	name, blurb, lock string
+	stack             int64 // what each bot sits down with
+	blind             int64 // Hold'em big blind
+	minBet            int64
+	luck              float64
+	house             string // skin the dealer uses
+	games             []string
+	in, out           [3]float32
+	base              col
+}
+
+var tables = []Table{
+	{name: "Main Floor", blurb: "no stakes  ·  just buckaroos", stack: 500, blind: 10, house: "Classic",
+		in: [3]float32{0.07, 0.46, 0.13}, out: [3]float32{0.01, 0.2, 0.05}, base: rgb(3, 51, 13)},
+	{name: "The Club", blurb: "+10% luck  ·  neon crowd, 5K stacks", lock: "Own the Neon or Ice skin to get into the Club",
+		stack: 5000, blind: 100, luck: 0.10, house: "Neon",
+		games: []string{"Texas Hold'em", "Blackjack", "Blackjack+", "Hi-Lo", "Watattac", "Crazy 8s", "Roulette", "Slots", "Craps", "Keno"},
+		in:    [3]float32{0.36, 0.07, 0.44}, out: [3]float32{0.04, 0.02, 0.15}, base: rgb(10, 5, 38)},
+	{name: "VIP Room", blurb: "high rollers  ·  100K stacks  ·  1,000 minimum", lock: "Own the Pure Gold or Diamond skin to enter the VIP Room",
+		stack: 100000, blind: 2000, minBet: 1000, house: "Pure Gold",
+		games: []string{"Texas Hold'em", "Five Card Draw", "Three Card Poker", "Blackjack+", "Watattac", "Baccarat"},
+		in:    [3]float32{0.30, 0.06, 0.09}, out: [3]float32{0.04, 0.02, 0.03}, base: rgb(10, 5, 8)},
+}
+
+var curTable int
+var botSkins = map[string]int{}
+
+func tbl() *Table { return &tables[curTable] }
+
+// botStack is what a bot sits down (or rebuys) with. On the Main Floor the two regulars
+// with the nicer decks (Emerald, Royal) are the better-off ones.
+func botStack(name string) int64 {
+	if k := botSkins[name]; curTable == 0 && (k == 2 || k == 3) {
+		return 7500
+	}
+	return tbl().stack
+}
+
+func skinIdx(name string) int {
+	for i, k := range skins {
+		if k.name == name {
+			return i
+		}
+	}
+	return 0
+}
+
+func (t *Table) has(game string) bool {
+	if t.games == nil {
+		return true
+	}
+	for _, g := range t.games {
+		if g == game {
+			return true
+		}
+	}
+	return false
+}
+
+func (a *App) tableOpen(i int) bool {
+	vip := a.owned[skinIdx("Pure Gold")] || a.owned[skinIdx("Diamond")]
+	switch i {
+	case 1:
+		return vip || a.owned[skinIdx("Neon")] || a.owned[skinIdx("Ice")]
+	case 2:
+		return vip
+	}
+	return true
+}
+
+// rollBotSkins decides what deck each regular brought tonight.
+func rollBotSkins() {
+	for _, n := range botNames {
+		r, s := rand.Float64(), "Classic"
+		switch curTable {
+		case 0:
+			switch {
+			case r < 0.35:
+			case r < 0.65:
+				s = "Crimson"
+			case r < 0.85:
+				s = "Emerald"
+			default:
+				s = "Royal"
+			}
+		case 1:
+			switch {
+			case r < 0.55:
+				s = "Neon"
+			case r < 0.88:
+				s = "Ice"
+			case r < 0.98:
+				s = "Pure Gold"
+			default:
+				s = "Diamond"
+			}
+		case 2:
+			s = "Pure Gold"
+			if r < 0.3 {
+				s = "Diamond"
+			}
+		}
+		botSkins[n] = skinIdx(s)
+	}
+}
+
+// botCard deals a card in that bot's own deck.
+func botCard(v *vcard, name string) *vcard {
+	v.skin = botSkins[name]
+	v.house = true
+	return v
+}
+
+// tableDecor is the room dressing drawn over the felt.
+func tableDecor() {
+	switch curTable {
+	case 1:
+		spriteAbs("decor1", 0, 0, 1280, 720, func() {
+			for i, c := range []col{rgba(255, 60, 210, 16), rgba(60, 230, 255, 14), rgba(255, 60, 210, 12)} {
+				x := 200 + float64(i)*440
+				poly(c, x-30, 0, x+30, 0, x+250, 720, x-250, 720)
+			}
+			for _, y := range []float64{2, 713} {
+				line(0, y, 1280, y, 7, rgba(255, 60, 210, 50))
+				line(0, y, 1280, y, 2.5, rgb(255, 120, 225))
+				line(0, y+5, 1280, y+5, 1.5, rgba(70, 232, 255, 200))
+			}
+		})
+	case 2:
+		spriteAbs("decor2", 0, 0, 1280, 720, func() {
+			for i := -8; i < 16; i++ {
+				x := float64(i) * 90
+				line(x, 0, x+720, 720, 1, rgba(255, 215, 100, 11))
+				line(x+720, 0, x, 720, 1, rgba(255, 215, 100, 11))
+			}
+			rrectS(5, 5, 1270, 710, 14, 2.5, rgb(214, 170, 60))
+			rrectS(10, 10, 1260, 700, 10, 1, rgba(255, 230, 150, 120))
+			for _, p := range [][2]float64{{5, 360}, {1275, 360}, {640, 5}, {640, 715}} {
+				poly(rgb(255, 232, 150), p[0], p[1]-9, p[0]+9, p[1], p[0], p[1]+9, p[0]-9, p[1])
+			}
+		})
+	}
+}

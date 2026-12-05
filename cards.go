@@ -177,7 +177,7 @@ func newV(c Card, tx, ty float64, up bool) *vcard {
 
 // house deals a card in the classic deck (dealer and bots don't wear your skin).
 func house(v *vcard) *vcard {
-	v.skin = 0
+	v.skin = skinIdx(tbl().house)
 	v.house = true
 	return v
 }
@@ -270,6 +270,8 @@ func (b *BetSel) ui(a *App, on bool) {
 	otxt("Bet: "+fmtN(b.amt), 34, 598, 30, cWhite, -1)
 	if on && b.amt == 0 {
 		txt("click chips to bet", 150, 600, 17, rgba(255, 255, 255, 170), -1)
+	} else if on && !b.ok(a) && b.amt <= a.bal {
+		txt("table minimum "+fmtN(tbl().minBet), 34+txtW("Bet: "+fmtN(b.amt), 30)+14, 600, 17, rgb(255, 200, 90), -1)
 	}
 	for i, d := range chipDenoms {
 		x, y := trayPos(i)
@@ -315,4 +317,7 @@ func (b *BetSel) ui(a *App, on bool) {
 	}
 }
 
-func (b *BetSel) ok(a *App) bool { return b.amt > 0 && b.amt <= a.bal }
+// ok: there is a bet, you can cover it, and it meets the table minimum (or is all you have).
+func (b *BetSel) ok(a *App) bool {
+	return b.amt > 0 && b.amt <= a.bal && b.amt >= min(tbl().minBet, a.bal)
+}

@@ -197,8 +197,8 @@ func (a *App) Update() error {
 		}
 		if strings.HasSuffix(a.typed, "2323") {
 			a.typed = ""
-			a.bal += 10000
-			a.lastBal += 10000
+			a.bal += 100000
+			a.lastBal += 100000
 			a.say("Dev code: +10,000 buckaroos")
 			sfx("win")
 		}
@@ -241,9 +241,13 @@ func (a *App) Draw(screen *ebiten.Image) {
 	a.clickLatch = false
 
 	purgeSprites()
-	luckChance = float64(luckLevels[a.luckLv].pct) / 100
+	if !a.tableOpen(curTable) {
+		curTable = 0
+	}
+	luckChance = float64(luckLevels[a.luckLv].pct)/100 + tbl().luck
 	a.runQueue()
 	feltBG()
+	tableDecor()
 
 	broke := a.bal <= 0 && a.scene.Idle() && !a.busy()
 	smx, sclick := a.mx, a.click
@@ -313,6 +317,9 @@ func (a *App) Draw(screen *ebiten.Image) {
 		_ = sc
 		if a.title != "" {
 			what = "Playing " + a.title
+			if curTable > 0 {
+				what += " · " + tbl().name
+			}
 		}
 	}
 	setPresence(what, fmtN(a.bal)+" buckaroos")

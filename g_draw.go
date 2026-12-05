@@ -63,7 +63,7 @@ func (g *Draw5) give(s *pSeat) {
 		c = newV(g.deck.draw(), 0, 0, false)
 	}
 	if !s.me {
-		house(c)
+		botCard(c, s.name)
 	}
 	s.cs = append(s.cs, c)
 	if s.me {
@@ -272,7 +272,7 @@ func (g *Draw5) bot(a *App, i int) {
 			n := 0
 			for k, x := range sw {
 				if x {
-					c := house(newV(g.deck.draw(), 0, 0, false))
+					c := botCard(newV(g.deck.draw(), 0, 0, false), s.name)
 					s.cs[k] = c
 					n++
 				}
@@ -486,7 +486,7 @@ func (g *Draw5) Frame(a *App) {
 			g.seats = fitSeats(g.seats, nb, 640, 548)
 		}
 		need := g.bet.amt * 8
-		if a.button("Deal", 900, 636, 220, 64, idle && g.bet.amt > 0 && need <= a.bal) {
+		if a.button("Deal", 900, 636, 220, 64, idle && g.bet.ok(a) && need <= a.bal) {
 			g.deal(a)
 		}
 		if idle && g.bet.amt > 0 && need > a.bal {

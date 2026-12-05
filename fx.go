@@ -15,6 +15,8 @@ type Effect struct {
 var effects = []Effect{
 	{"None", 0}, {"White Trail", 0}, {"Gold Sparkles", 750}, {"Ember", 1500},
 	{"Rainbow", 2500}, {"Stardust", 4000}, {"Neon Bolt", 6000},
+	{"Frost", 8000}, {"Confetti", 10000}, {"Blue Flame", 12000}, {"Comet", 15000},
+	{"Galaxy", 25000}, {"Pure Gold Sparkles", 50000}, {"Diamond Dust", 150000},
 }
 
 type part struct {
@@ -52,12 +54,15 @@ func (a *App) trail(x0, y0, x1, y1 float64) { a.trailFx(a.fx, x0, y0, x1, y1) }
 
 func (a *App) trailFx(fx int, x0, y0, x1, y1 float64) {
 	d := math.Hypot(x1-x0, y1-y0)
-	if fx == 0 || d < 2.5 || len(a.parts) > 1200 {
+	if fx == 0 || d < 2.5 || len(a.parts) > 2000 {
 		return
 	}
 	n := int(d/9) + 1
-	if fx == 1 || fx == 4 {
+	switch fx {
+	case 1, 4, 10:
 		n = int(d/4) + 1
+	case 12, 13:
+		n = int(d/5) + 1
 	}
 	for i := 0; i < n; i++ {
 		t := (float64(i) + rand.Float64()) / float64(n)
@@ -90,6 +95,49 @@ func (a *App) trailFx(fx int, x0, y0, x1, y1 float64) {
 			p.x, p.y, p.vx, p.vy = x+rnd(5), y+rnd(5), rnd(70), rnd(70)
 			p.max, p.size, p.add = 0.25+rand.Float64()*0.25, 8, true
 			p.c = []col{rgb(60, 235, 255), rgb(255, 60, 210)}[rand.Intn(2)]
+		case 7: // Frost: flakes that drift down
+			if rand.Float64() > 0.6 {
+				continue
+			}
+			p.x, p.y, p.vx, p.vy = x+rnd(12), y+rnd(12), rnd(22), 10+rand.Float64()*30
+			p.max, p.size, p.grav, p.star = 0.8+rand.Float64()*0.6, 6+rand.Float64()*8, 30, true
+			p.c = []col{rgb(255, 255, 255), rgb(190, 235, 255), rgb(140, 210, 250)}[rand.Intn(3)]
+		case 8: // Confetti: a burst that falls
+			p.x, p.y, p.vx, p.vy = x+rnd(6), y+rnd(6), rnd(110), -60-rand.Float64()*120
+			p.max, p.size, p.grav = 0.7+rand.Float64()*0.5, 5+rand.Float64()*4, 420
+			p.c = hsv(rand.Float64())
+		case 9: // Blue Flame
+			p.x, p.y, p.vx, p.vy = x+rnd(7), y+rnd(7), rnd(22), -50-rand.Float64()*80
+			p.max, p.size, p.add = 0.35+rand.Float64()*0.35, 9+rand.Float64()*8, true
+			p.c = rgb(uint8(20+rand.Intn(80)), uint8(120+rand.Intn(130)), 255)
+		case 10: // Comet: a hot white core with a cold tail
+			p.max, p.size, p.add, p.c = 0.5, 15, true, rgb(120, 190, 255)
+			if rand.Float64() < 0.4 {
+				p.vx, p.vy = rnd(60), rnd(60)
+				p.max, p.size, p.star, p.c = 0.5+rand.Float64()*0.4, 5+rand.Float64()*6, true, cWhite
+			}
+		case 11: // Galaxy
+			p.x, p.y, p.vx, p.vy = x+rnd(18), y+rnd(18), rnd(30), rnd(30)
+			p.max, p.size, p.add = 0.8+rand.Float64()*0.8, 5+rand.Float64()*12, true
+			p.star = rand.Float64() < 0.35
+			p.c = []col{rgb(150, 70, 255), rgb(255, 80, 200), rgb(70, 130, 255), rgb(255, 255, 255)}[rand.Intn(4)]
+		case 12: // Pure Gold Sparkles: big, bright, everywhere
+			p.x, p.y, p.vx, p.vy = x+rnd(22), y+rnd(22), rnd(70), rnd(70)-25
+			p.max, p.grav, p.add = 0.8+rand.Float64()*0.7, 60, true
+			if rand.Float64() < 0.6 {
+				p.size, p.star = 14+rand.Float64()*16, true
+			} else {
+				p.size = 6 + rand.Float64()*7
+			}
+			p.c = []col{rgb(255, 215, 60), rgb(255, 244, 170), rgb(255, 190, 30), rgb(255, 255, 230)}[rand.Intn(4)]
+		case 13: // Diamond Dust: prismatic glints
+			p.x, p.y, p.vx, p.vy = x+rnd(24), y+rnd(24), rnd(50), rnd(50)
+			p.max, p.size, p.star, p.add = 0.9+rand.Float64()*0.8, 10+rand.Float64()*16, true, true
+			p.c = cWhite
+			if rand.Float64() < 0.5 {
+				h := hsv(rand.Float64())
+				p.c = rgb(128+h.R/2, 128+h.G/2, 128+h.B/2)
+			}
 		}
 		p.life = p.max
 		a.parts = append(a.parts, p)
