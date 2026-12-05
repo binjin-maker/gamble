@@ -244,7 +244,7 @@ func (a *App) Draw(screen *ebiten.Image) {
 	if !a.tableOpen(curTable) {
 		curTable = 0
 	}
-	luckChance = float64(luckLevels[a.luckLv].pct)/100 + tbl().luck
+	luckChance = float64(luckLevels[a.luckLv].pct+skinLuck[a.skin])/100 + tbl().luck
 	a.runQueue()
 	feltBG()
 	tableDecor()

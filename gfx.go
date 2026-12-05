@@ -329,6 +329,9 @@ var skins = []Skin{
 
 var curSkin int
 
+// skinLuck: the fancier the deck you play, the luckier you get (percent, same order as skins).
+var skinLuck = []int{0, 1, 2, 3, 5, 7, 9, 12, 16, 20}
+
 func flake(cx, cy, r, lw float64, c col) {
 	for i := 0; i < 6; i++ {
 		a := float64(i) * math.Pi / 3

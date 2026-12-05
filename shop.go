@@ -88,6 +88,16 @@ func (s *Shop) Frame(a *App) {
 			drawCardS(i, 52, x+shopW/2-52, y+82, 0.7, -0.12, 1, 1)
 			drawCardS(i, 37, x+shopW/2, y+80, 0.7, 0, 1, 1)
 			drawCardS(i, 51, x+shopW/2+52, y+82, 0.7, 0.12, 1, 1)
+			if skinLuck[i] > 0 {
+				txt(fmt.Sprintf("+%d%% luck", skinLuck[i]), x+shopW-12, y+17, 15, cGold, 1)
+			}
+			// what else owning it gets you
+			switch k.name {
+			case "Neon", "Ice":
+				txt("Club access", x+12, y+17, 15, rgb(255, 130, 225), -1)
+			case "Pure Gold", "Diamond":
+				txt("VIP access", x+12, y+17, 15, rgb(255, 232, 150), -1)
+			}
 			if r := a.shopBuy(x, y, shopW, a.owned[i], eq, k.price); r > 0 {
 				a.owned[i] = true
 				a.skin, curSkin = i, i
