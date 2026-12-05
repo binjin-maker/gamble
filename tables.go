@@ -30,6 +30,7 @@ var tables = []Table{
 
 var curTable int
 var botSkins = map[string]int{}
+var botFx = map[string]int{} // each bot's move effect
 
 func tbl() *Table { return &tables[curTable] }
 
@@ -111,11 +112,36 @@ func rollSkin() int {
 	return skinIdx(s)
 }
 
+// rollFx picks a bot's move effect to suit the room: plain on the Main Floor, flashy in
+// the Club, and matched to the deck in the VIP Room.
+func rollFx(skin int) int {
+	pick := func(names ...string) int {
+		n := names[rand.Intn(len(names))]
+		for i, e := range effects {
+			if e.name == n {
+				return i
+			}
+		}
+		return 0
+	}
+	switch curTable {
+	case 1:
+		return pick("Stardust", "Neon Bolt", "Neon Bolt", "Frost", "Confetti", "Blue Flame", "Comet", "Rainbow")
+	case 2:
+		if skins[skin].name == "Diamond" {
+			return pick("Diamond Dust", "Diamond Dust", "Galaxy")
+		}
+		return pick("Pure Gold Sparkles", "Pure Gold Sparkles", "Galaxy", "Comet")
+	}
+	return pick("None", "None", "White Trail", "White Trail", "Gold Sparkles", "Ember")
+}
+
 // rollBotSkins decides what deck each regular brought tonight.
 func rollBotSkins() {
 	extraUsed = map[string]bool{}
 	for _, n := range append(append([]string{}, botNames...), botExtras...) {
 		botSkins[n] = rollSkin()
+		botFx[n] = rollFx(botSkins[n])
 	}
 }
 
@@ -151,6 +177,7 @@ func (a *App) botRefill(name *string, stack *int64, x, y float64, need, target i
 		*name = free[rand.Intn(len(free))]
 		extraUsed[*name] = true
 		botSkins[*name] = rollSkin()
+		botFx[*name] = rollFx(botSkins[*name])
 		to = botStack(*name)
 		if to < need {
 			to = max(to, target)
@@ -172,7 +199,7 @@ func (a *App) botRefill(name *string, stack *int64, x, y float64, need, target i
 
 // botCard deals a card in that bot's own deck.
 func botCard(v *vcard, name string) *vcard {
-	v.skin = botSkins[name]
+	v.skin, v.fx = botSkins[name], botFx[name]
 	v.house = true
 	return v
 }

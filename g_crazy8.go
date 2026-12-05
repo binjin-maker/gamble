@@ -85,7 +85,7 @@ func (g *Crazy8) put(a *App, i int, amt int64, delay float64) {
 		s.stack -= amt
 	}
 	g.pot += amt
-	a.fly(pileCols(amt)[0].d, fx, fy, 640, 112, 18, 16, delay, func() { g.potV += amt; sfx("chip") }).noFx = !s.me
+	a.fly(pileCols(amt)[0].d, fx, fy, 640, 112, 18, 16, delay, func() { g.potV += amt; sfx("chip") }).by(s.name, s.me)
 }
 
 // take moves the top stock card into seat i's hand, recycling the discard pile if needed.

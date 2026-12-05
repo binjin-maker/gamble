@@ -216,7 +216,7 @@ func (g *Watattac) put(a *App, i int, amt int64, delay float64) {
 	g.pot += amt
 	g.cur = max(g.cur, s.in)
 	f := a.fly(pileCols(amt)[0].d, fx, fy, 640, 118, 18, 16, delay, func() { g.potV += amt; sfx("chip") })
-	f.noFx = !s.me
+	f.by(s.name, s.me)
 }
 
 // fee pays for a pull: chips go to the pot without raising what others owe.
@@ -231,7 +231,7 @@ func (g *Watattac) fee(a *App, i int, amt int64) {
 	}
 	s.fees += amt
 	g.pot += amt
-	a.fly(pileCols(amt)[0].d, fx, fy, 640, 118, 18, 16, 0.1, func() { g.potV += amt; sfx("chip") }).noFx = !s.me
+	a.fly(pileCols(amt)[0].d, fx, fy, 640, 118, 18, 16, 0.1, func() { g.potV += amt; sfx("chip") }).by(s.name, s.me)
 }
 
 // canPull: room in the hand, and chips to cover the call plus the pull price (one ante).

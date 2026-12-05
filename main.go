@@ -107,6 +107,14 @@ type flyChip struct {
 	land           func()
 }
 
+// by says whose chip this is: yours wears your effect, a bot's wears theirs.
+func (f *flyChip) by(name string, me bool) {
+	f.noFx = !me
+	if !me {
+		f.fx = botFx[name]
+	}
+}
+
 func (a *App) fly(d int64, x0, y0, x1, y1, r0, r1, delay float64, land func()) *flyChip {
 	dist := math.Hypot(x1-x0, y1-y0)
 	f := &flyChip{d: d, px: x0, py: y0, x0: x0, y0: y0, x1: x1, y1: y1, r0: r0, r1: r1, t0: a.now + delay, dur: 0.22 + dist/2600, land: land}

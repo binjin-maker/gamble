@@ -72,7 +72,7 @@ func (g *BJPlus) cDeal(a *App) {
 			s.stack -= ante
 		}
 		g.pot += ante
-		a.fly(pileCols(ante)[0].d, s.x, 490, 640, 150, 20, 16, float64(i)*0.1, func() { g.potV += ante; sfx("chip") }).noFx = !s.me
+		a.fly(pileCols(ante)[0].d, s.x, 490, 640, 150, 20, 16, float64(i)*0.1, func() { g.potV += ante; sfx("chip") }).by(s.name, s.me)
 	}
 	a.after(0.5, func() {})
 	for r := 0; r < 2; r++ {
@@ -312,11 +312,12 @@ func (g *BJPlus) deal(a *App) {
 		if s.wild > 0.1 {
 			opts = []int64{50, 75, 100, 150, 200, 250}
 		}
-		s.bet = min(s.stack, opts[rand.Intn(len(opts))])
+		// bets scale with the room: x10 in the Club, x200 in the VIP Room
+		s.bet = min(s.stack, opts[rand.Intn(len(opts))]*(tbl().stack/500))
 		s.stack -= s.bet
 		s.shown = 0
 		for k, c := range pileCols(s.bet) {
-			a.fly(c.d, s.x, 490, s.x, 312, 20, 15, float64(i)*0.12+float64(k)*0.07, func() { s.shown = s.bet; sfx("chip") }).noFx = true
+			a.fly(c.d, s.x, 490, s.x, 312, 20, 15, float64(i)*0.12+float64(k)*0.07, func() { s.shown = s.bet; sfx("chip") }).by(s.name, false)
 		}
 	}
 	a.after(0.5, func() {})

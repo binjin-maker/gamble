@@ -77,7 +77,7 @@ func (s *pSeat) pay(a *App, amt int64, fromX, fromY float64, land func(int64)) i
 	}
 	s.in += amt
 	s.bet += amt
-	a.fly(pileCols(amt)[0].d, fx, fy, 640, 352, 18, 16, 0, func() { land(amt); sfx("chip") }).noFx = !s.me
+	a.fly(pileCols(amt)[0].d, fx, fy, 640, 352, 18, 16, 0, func() { land(amt); sfx("chip") }).by(s.name, s.me)
 	return amt
 }
 

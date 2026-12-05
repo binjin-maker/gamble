@@ -166,6 +166,7 @@ type vcard struct {
 	lift   float64
 	skin   int
 	house  bool
+	fx     int // a bot's own move effect
 }
 
 const deckX, deckY = 640.0, -140.0
@@ -187,8 +188,12 @@ func (v *vcard) draw(a *App) {
 	ox, oy := v.x, v.y
 	v.x += (v.tx - v.x) * k
 	v.y += (v.ty - v.y) * k
-	if !v.house && a.fx != 0 && v.ty != 0 && math.Hypot(v.x-ox, v.y-oy) > 4 {
-		a.trail(ox, oy-v.lift, v.x, v.y-v.lift)
+	if v.ty != 0 && math.Hypot(v.x-ox, v.y-oy) > 4 {
+		if !v.house {
+			a.trail(ox, oy-v.lift, v.x, v.y-v.lift)
+		} else if v.fx > 0 {
+			a.trailFx(v.fx, ox, oy-v.lift, v.x, v.y-v.lift)
+		}
 	}
 	if v.up && v.f < 1 {
 		v.f = math.Min(1, v.f+a.dt*6)
