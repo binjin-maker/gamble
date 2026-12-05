@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"math"
+	"math/rand"
 	"os"
 	"strings"
 	"time"
@@ -53,6 +54,11 @@ type App struct {
 	confirm  bool
 	quitAsk  bool
 	wipeAsk  bool
+	name     string  // online username
+	focus    *string // text field being typed into
+	focusMax int
+	enter    bool
+	enterL   bool
 	quit     bool
 	updT     float64
 	broke    brokeState
@@ -94,6 +100,7 @@ type flyChip struct {
 	d              int64
 	px, py         float64
 	noFx           bool
+	fx             int // someone else's move effect (online)
 	x0, y0, x1, y1 float64
 	r0, r1         float64
 	t0, dur        float64
@@ -126,6 +133,8 @@ func (a *App) drawFlies() {
 		r := f.r0 + (f.r1-f.r0)*e
 		if !f.noFx {
 			a.trail(f.px, f.py, x, y)
+		} else if f.fx > 0 {
+			a.trailFx(f.fx, f.px, f.py, x, y)
 		}
 		f.px, f.py = x, y
 		chipScaled(x, y, r*(1+0.18*math.Sin(t*math.Pi)), f.d)
@@ -147,6 +156,10 @@ func (a *App) potTo(x0, y0, x1, y1 float64, amt int64, mine bool) {
 }
 
 func (a *App) setScene(s Scene) {
+	if c, ok := a.scene.(interface{ Close(*App) }); ok && a.scene != s {
+		c.Close(a)
+	}
+	a.focus = nil
 	// walking away ends the round: whatever came back so far is all you get
 	a.track()
 	a.settle()
@@ -186,11 +199,33 @@ func (a *App) Update() error {
 			a.helpOpen = ""
 		} else if a.confirm {
 			a.confirm, a.quitAsk, a.wipeAsk = false, false, false
+		} else if a.focus != nil {
+			a.focus = nil
 		} else if a.scene != Scene(a.menu) && a.tryLeave() {
 			a.setScene(a.menu)
 		}
 	}
+	if a.focus != nil {
+		// typing goes into the focused text field
+		for _, r := range ebiten.AppendInputChars(nil) {
+			if r >= 32 && r < 127 && len(*a.focus) < a.focusMax {
+				*a.focus += string(r)
+			}
+		}
+		if d := inpututil.KeyPressDuration(ebiten.KeyBackspace); len(*a.focus) > 0 && (d == 1 || (d > 24 && d%3 == 0)) {
+			*a.focus = (*a.focus)[:len(*a.focus)-1]
+		}
+		if inpututil.IsKeyJustPressed(ebiten.KeyEnter) || inpututil.IsKeyJustPressed(ebiten.KeyNumpadEnter) {
+			a.enterL = true
+		}
+	}
+	if t, ok := a.scene.(interface{ Tick(*App) }); ok {
+		t.Tick(a)
+	}
 	for _, r := range ebiten.AppendInputChars(nil) {
+		if a.focus != nil {
+			break
+		}
 		a.typed += string(r)
 		if len(a.typed) > 8 {
 			a.typed = a.typed[len(a.typed)-8:]
@@ -199,7 +234,7 @@ func (a *App) Update() error {
 			a.typed = ""
 			a.bal += 100000
 			a.lastBal += 100000
-			a.say("Dev code: +10,000 buckaroos")
+			a.say("Dev code: +100,000 buckaroos")
 			sfx("win")
 		}
 	}
@@ -239,6 +274,7 @@ func (a *App) Draw(screen *ebiten.Image) {
 	}
 	a.click = a.clickLatch
 	a.clickLatch = false
+	a.enter, a.enterL = a.enterL, false
 
 	purgeSprites()
 	if !a.tableOpen(curTable) {
@@ -297,7 +333,9 @@ func (a *App) Draw(screen *ebiten.Image) {
 		rrect(640-w/2, 96, w, 44, 22, rgba(0, 0, 0, uint8(200*al)))
 		txt(a.toast, 640, 117, 24, rgba(255, 220, 80, uint8(255*al)), 0)
 	}
-	if _, ready := updStatus(); ready && !modal && a.scene.Idle() && !a.busy() {
+	// never restart for an update while sitting at an online table
+	n, _ := a.scene.(*Net)
+	if _, ready := updStatus(); ready && !modal && a.scene.Idle() && !a.busy() && (n == nil || n.mode != 2) {
 		if a.updT == 0 {
 			a.updT = a.now
 			a.say("Update downloaded - restarting...")
@@ -313,6 +351,8 @@ func (a *App) Draw(screen *ebiten.Image) {
 	case *Menu:
 	case *Shop:
 		what = "Browsing the shop"
+	case *Net:
+		what = "Playing online"
 	default:
 		_ = sc
 		if a.title != "" {
@@ -372,13 +412,16 @@ func (a *App) barRaw(title string, showHome, hv, hs bool) {
 			lx += 44
 		}
 	}
-	leaf := rgb(60, 200, 90)
-	line(lx+13, 48, lx+17, 60, 2.5, rgb(30, 140, 60))
-	for _, p := range [][2]float64{{-6, -6}, {6, -6}, {-6, 6}, {6, 6}} {
-		circle(lx+13+p[0], 42+p[1], 7, leaf)
+	if title == "Online" {
+		txt("luck is off online", lx, 45, 17, rgba(255, 255, 255, 120), -1)
+	} else {
+		line(lx+13, 48, lx+17, 60, 2.5, rgb(30, 140, 60))
+		for _, p := range [][2]float64{{-6, -6}, {6, -6}, {-6, 6}, {6, 6}} {
+			circle(lx+13+p[0], 42+p[1], 7, rgb(60, 200, 90))
+		}
+		circle(lx+13, 42, 3, rgb(150, 240, 160))
+		otxtRaw(fmt.Sprintf("+%d%% luck", luckPct()), lx+32, 45, 22, rgb(150, 240, 160), -1)
 	}
-	circle(lx+13, 42, 3, rgb(150, 240, 160))
-	otxtRaw(fmt.Sprintf("+%d%% luck", luckPct()), lx+32, 45, 22, rgb(150, 240, 160), -1)
 	c := rgb(14, 14, 14)
 	if hv {
 		c = rgb(60, 60, 60)
@@ -425,6 +468,9 @@ func main() {
 	a := &App{bal: 500, sound: true, last: time.Now(), seen: map[string]bool{}, owned: map[int]bool{0: true}, ownedFx: map[int]bool{0: true, 1: true}}
 	a.load()
 	a.lastBal = a.bal
+	if a.name == "" {
+		a.name = fmt.Sprintf("Player%04d", rand.Intn(10000))
+	}
 	soundOn = func() bool { return a.sound }
 	curSkin = a.skin
 	a.menu = newMenu()
@@ -435,6 +481,7 @@ func main() {
 	ebiten.SetWindowSize(1280, 720)
 	ebiten.SetWindowTitle("Gamblr")
 	ebiten.SetWindowClosingHandled(true)
+	ebiten.SetRunnableOnUnfocused(true) // hosted tables keep running in the background
 	ebiten.SetWindowResizingMode(ebiten.WindowResizingModeEnabled)
 	ebiten.SetWindowIcon(appIcons())
 	setupTest(a)

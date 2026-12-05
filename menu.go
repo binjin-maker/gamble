@@ -207,6 +207,22 @@ func newMenu() *Menu {
 			dieRaw(x-32, y+8, 58, 5, -0.25)
 			dieRaw(x+34, y-6, 58, 3, 0.3)
 		}},
+		{"Online", newNet, rgb(14, 70, 120), func(x, y float64) {
+			circle(x, y+2, 46, rgb(70, 170, 235))
+			ring(x, y+2, 46, 3, cWhite)
+			for _, r := range []float64{16, 32} {
+				p := &vector.Path{}
+				p.MoveTo(X(x), Y(y-44))
+				p.QuadTo(X(x-r*1.9), Y(y+2), X(x), Y(y+48))
+				p.QuadTo(X(x+r*1.9), Y(y+2), X(x), Y(y-44))
+				vector.StrokePath(scr, p, &vector.StrokeOptions{Width: L(2.2)}, pathOp(cWhite))
+			}
+			line(x-46, y+2, x+46, y+2, 2.2, cWhite)
+			line(x-40, y-20, x+40, y-20, 2, cWhite)
+			line(x-40, y+24, x+40, y+24, 2, cWhite)
+			person(x-70, y+14, rgb(255, 215, 80))
+			person(x+70, y+14, rgb(255, 120, 120))
+		}},
 		{"Keno", newKeno, rgb(40, 30, 112), func(x, y float64) {
 			lit := map[int]bool{1: true, 5: true, 8: true, 12: true, 15: true, 19: true}
 			for i := 0; i < 21; i++ {

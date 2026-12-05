@@ -250,11 +250,11 @@ func (g *Watattac) deal(a *App) {
 		s.fees = 0
 		s.raised, s.manual = false, false
 		// bots only rebuy between hands, and only when they can't cover the ante
-		if !s.me && s.stack < g.ante {
-			buy := max(botStack(s.name), g.ante*8) - s.stack
-			s.stack += buy
-			g.rebuys += buy
-			g.speak(a, i, pick("Reloading. ", "Buying back in. ", "More chips. ")+fmtN(s.stack)+".")
+		if !s.me {
+			if d, line := a.botRefill(&s.name, &s.stack, s.x, s.y, g.ante, g.ante*8); line != "" {
+				g.rebuys += d
+				g.speak(a, i, line)
+			}
 		}
 		g.put(a, i, g.ante, float64(i)*0.12)
 	}

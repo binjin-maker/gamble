@@ -65,11 +65,9 @@ func (g *BJPlus) cDeal(a *App) {
 		if s.me {
 			a.bal -= ante
 		} else {
-			if s.stack < ante*2 {
-				buy := max(botStack(s.name), ante*10) - s.stack
-				s.stack += buy
-				g.rebuys += buy
-				g.speak(a, i, pick("Reloading. ", "Back in. ", "More chips. ")+fmtN(s.stack)+".")
+			if d, line := a.botRefill(&s.name, &s.stack, s.x, 466, ante*2, ante*10); line != "" {
+				g.rebuys += d
+				g.speak(a, i, line)
 			}
 			s.stack -= ante
 		}
@@ -300,9 +298,8 @@ func (g *BJPlus) deal(a *App) {
 			a.bal -= s.bet
 			continue
 		}
-		if s.stack < 10 {
-			s.stack = max(botStack(s.name), s.bet*10)
-			g.speak(a, i, pick("Reloading.", "Back in.", "One more stack."))
+		if _, line := a.botRefill(&s.name, &s.stack, s.x, 466, 10, s.bet*10); line != "" {
+			g.speak(a, i, line)
 		}
 		opts := []int64{25, 25, 50, 50, 75, 100, 100, 150}
 		if s.wild > 0.1 {

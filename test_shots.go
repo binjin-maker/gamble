@@ -80,6 +80,16 @@ func setupTest(a *App) {
 		case "skin":
 			a.skin, curSkin = int(num(1)), int(num(1))
 			a.owned[a.skin] = true
+		case "online":
+			a.setScene(newNet(a))
+		case "name":
+			a.name = f[1]
+		case "type":
+			if a.focus != nil {
+				*a.focus += strings.Join(f[1:], " ")
+			}
+		case "enter":
+			a.enterL = true
 		case "menu":
 			a.setScene(a.menu)
 		case "bal":

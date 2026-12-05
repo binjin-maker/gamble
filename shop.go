@@ -13,6 +13,11 @@ type Shop struct {
 
 func (s *Shop) Idle() bool { return true }
 
+func (s *Shop) Close(a *App) {
+	a.name = cleanName(a.name)
+	a.save()
+}
+
 const shopW = 230.0
 
 func shopPos(i int) (float64, float64) { return 43 + float64(i%5)*241, 150 + float64(i/5)*262 }
@@ -69,6 +74,10 @@ func (s *Shop) Frame(a *App) {
 			a.parts = nil
 			s.init = false
 		}
+	}
+	txt("Online name", 38, 84, 13, rgba(255, 255, 255, 150), -1)
+	if a.field(&a.name, 36, 92, 240, 36, 14, "Your online name") {
+		a.focus = nil
 	}
 	if a.button("Wipe Data", 1096, 92, 150, 36, true) {
 		a.confirm, a.quitAsk, a.wipeAsk = true, false, true

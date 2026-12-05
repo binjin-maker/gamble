@@ -66,14 +66,18 @@ func TestHoldem(t *testing.T) {
 				a.bal = 500
 			}
 			g.p[0].stack = a.bal
-			before = 0
+			// bots may rebuy, or cash out and be replaced, as the hand starts
 			for i, p := range g.p {
-				if i > 0 && p.stack < heBB*2 {
-					p.stack = 500
+				if i > 0 {
+					a.botRefill(&p.name, &p.stack, p.x, p.y, heBB*2, 0)
 				}
+			}
+			before = 0
+			for _, p := range g.p {
 				before += p.stack
 			}
 			g.start(a)
+			a.flies = nil
 			hands++
 			continue
 		}

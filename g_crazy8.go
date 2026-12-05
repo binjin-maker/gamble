@@ -78,11 +78,9 @@ func (g *Crazy8) put(a *App, i int, amt int64, delay float64) {
 		a.bal -= amt
 		fx, fy = 150, 500
 	} else {
-		if s.stack < amt {
-			top := botStack(s.name) * (1 + (amt-s.stack)/botStack(s.name))
-			s.stack += top
-			g.rebuys += top
-			g.speak(a, i, pick("Reloading.", "Buying back in.", "More chips."))
+		if d, line := a.botRefill(&s.name, &s.stack, s.x, s.y, amt, amt+botStack(s.name)); line != "" {
+			g.rebuys += d
+			g.speak(a, i, line)
 		}
 		s.stack -= amt
 	}

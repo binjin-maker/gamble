@@ -74,40 +74,100 @@ func (a *App) tableOpen(i int) bool {
 	return true
 }
 
+// more regulars, for when someone at the table busts out or cashes out
+var botExtras = []string{"Rosa", "Gus", "Vera", "Otis", "June", "Earl", "Ruby", "Walt", "Nell", "Cash"}
+var extraUsed = map[string]bool{}
+
+func rollSkin() int {
+	r, s := rand.Float64(), "Classic"
+	switch curTable {
+	case 0:
+		switch {
+		case r < 0.35:
+		case r < 0.65:
+			s = "Crimson"
+		case r < 0.85:
+			s = "Emerald"
+		default:
+			s = "Royal"
+		}
+	case 1:
+		switch {
+		case r < 0.55:
+			s = "Neon"
+		case r < 0.88:
+			s = "Ice"
+		case r < 0.98:
+			s = "Pure Gold"
+		default:
+			s = "Diamond"
+		}
+	case 2:
+		s = "Pure Gold"
+		if r < 0.3 {
+			s = "Diamond"
+		}
+	}
+	return skinIdx(s)
+}
+
 // rollBotSkins decides what deck each regular brought tonight.
 func rollBotSkins() {
-	for _, n := range botNames {
-		r, s := rand.Float64(), "Classic"
-		switch curTable {
-		case 0:
-			switch {
-			case r < 0.35:
-			case r < 0.65:
-				s = "Crimson"
-			case r < 0.85:
-				s = "Emerald"
-			default:
-				s = "Royal"
-			}
-		case 1:
-			switch {
-			case r < 0.55:
-				s = "Neon"
-			case r < 0.88:
-				s = "Ice"
-			case r < 0.98:
-				s = "Pure Gold"
-			default:
-				s = "Diamond"
-			}
-		case 2:
-			s = "Pure Gold"
-			if r < 0.3 {
-				s = "Diamond"
+	extraUsed = map[string]bool{}
+	for _, n := range append(append([]string{}, botNames...), botExtras...) {
+		botSkins[n] = rollSkin()
+	}
+}
+
+// botRefill is the between-hands look at a bot's bankroll. need is what it has to cover,
+// target what a normal rebuy would bring it to. A bot whose pile has got silly for this
+// room (or who'd have to reload a silly amount) leaves and someone new takes the seat.
+// Returns how many chips appeared or left with them, and a line for the seat to say.
+func (a *App) botRefill(name *string, stack *int64, x, y float64, need, target int64) (int64, string) {
+	lim := 30 * botStack(*name)
+	rich, short := *stack > lim, *stack < need
+	if !rich && !short {
+		return 0, ""
+	}
+	old, was := *name, *stack
+	to := max(botStack(old), target)
+	line := pick("Reloading. ", "Buying back in. ", "More chips. ")
+	if rich || to > lim {
+		var free []string
+		for _, n := range botExtras {
+			if !extraUsed[n] && n != old {
+				free = append(free, n)
 			}
 		}
-		botSkins[n] = skinIdx(s)
+		if len(free) == 0 { // everyone's been through already: start the list over
+			extraUsed = map[string]bool{}
+			for _, n := range botExtras {
+				if n != old {
+					free = append(free, n)
+				}
+			}
+		}
+		delete(extraUsed, old)
+		*name = free[rand.Intn(len(free))]
+		extraUsed[*name] = true
+		botSkins[*name] = rollSkin()
+		to = botStack(*name)
+		if to < need {
+			to = max(to, target)
+		}
+		if rich {
+			a.say(old + " cashes out with " + fmtN(was) + ". " + *name + " takes the seat.")
+		} else {
+			a.say(old + " is out. " + *name + " takes the seat.")
+		}
+		line = pick("Deal me in. ", "Room for one more? ", "Evening, all. ")
 	}
+	*stack = to
+	// the new chips arrive from off the table
+	for k := 0; k < 6; k++ {
+		a.fly(pileCols(to)[0].d, x+rnd(40), -40, x+rnd(16), y+24, 16, 12, float64(k)*0.07, func() { sfx("chip") }).noFx = true
+	}
+	return to - was, line + fmtN(to) + "."
 }
 
 // botCard deals a card in that bot's own deck.

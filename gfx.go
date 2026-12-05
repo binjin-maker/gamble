@@ -968,6 +968,40 @@ func (a *App) button(label string, x, y, w, h float64, on bool) bool {
 	return false
 }
 
+// field is a one-line text box. Click to type; returns true when Enter is pressed in it.
+func (a *App) field(s *string, x, y, w, h float64, maxLen int, hint string) bool {
+	on := a.focus == s
+	if a.click {
+		if a.hot(x, y, w, h) {
+			a.focus, a.focusMax, on = s, maxLen, true
+		} else if on {
+			a.focus, on = nil, false
+		}
+	}
+	sprite(fmt.Sprint("field|", w, h, on), x, y, w, h, func() {
+		rrect(0, 0, w, h, 7, rgb(12, 12, 12))
+		c := rgb(90, 90, 90)
+		if on {
+			c = cGold
+		}
+		rrectS(1, 1, w-2, h-2, 6, 1.5, c)
+	})
+	sz := h * 0.56
+	show, c := *s, col(cWhite)
+	if show == "" && !on {
+		show, c = hint, rgb(140, 140, 140)
+	}
+	for txtW(show, sz) > w-20 && len(show) > 1 {
+		show = show[1:]
+	}
+	txt(show, x+10, y+h/2, sz, c, -1)
+	if on && int(a.now*2)%2 == 0 {
+		cx := x + 11 + txtW(show, sz)
+		rect(cx, y+h*0.2, 2, h*0.6, cWhite)
+	}
+	return on && a.enter
+}
+
 func buttonRaw(label string, w, h float64, on, hov bool) {
 	r := math.Min(12, h*0.28)
 	rrect(0, 4, w, h, r, rgba(0, 0, 0, 110))

@@ -107,6 +107,13 @@ var helpText = map[string][]string{
 		"Don't Pass is the opposite bet (12 pushes).",
 		"Field, Any 7 and Any Craps are one-roll bets.",
 	},
+	"Online": {
+		"Play real people. Join a table from the list, or host your own.",
+		"The host picks the game, the stakes, the seats and an optional entrance fee, which is paid to the host.",
+		"Chips are your own buckaroos, and your card skin and move effect show to everyone.",
+		"Luck and upgrades don't work online. If the table is full you wait in line and rotate in between rounds.",
+		"Set your name in the Shop. Leaving in the middle of a hand loses what you've put in.",
+	},
 	"Keno": {
 		"Pick 1 to 10 numbers, or use Quick Pick.",
 		"20 of the 80 numbers are drawn. The more of yours that hit, the more you win.",

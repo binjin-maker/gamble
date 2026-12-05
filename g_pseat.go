@@ -83,13 +83,14 @@ func (s *pSeat) pay(a *App, amt int64, fromX, fromY float64, land func(int64)) i
 
 // rebuy tops a bot up between hands when it can't cover `need`.
 func (s *pSeat) rebuy(a *App, need, target int64) int64 {
-	if s.me || s.stack >= need {
+	if s.me {
 		return 0
 	}
-	buy := max(botStack(s.name), target) - s.stack
-	s.stack += buy
-	s.speak(a, pick("Reloading. ", "Buying back in. ", "More chips. ")+fmtN(s.stack)+".")
-	return buy
+	d, line := a.botRefill(&s.name, &s.stack, s.x, s.y, need, target)
+	if line != "" {
+		s.speak(a, line)
+	}
+	return d
 }
 
 func liveSeats(ss []*pSeat) (n, last int) {

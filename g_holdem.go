@@ -179,13 +179,11 @@ func (g *Holdem) start(a *App) {
 	a.q = Queue{}
 	g.p[0].stack = a.bal
 	for i, p := range g.p {
-		rebuy := i > 0 && p.stack < heBB*2
-		if rebuy {
-			p.stack = botStack(p.name)
-		}
 		p.say = ""
-		if rebuy {
-			g.speak(a, i, pick("Reloading.", "Buying back in.", "One more stack."))
+		if i > 0 {
+			if _, line := a.botRefill(&p.name, &p.stack, p.x, p.y, heBB*2, 0); line != "" {
+				g.speak(a, i, line)
+			}
 		}
 		p.cs, p.folded, p.allin, p.acted, p.bet, p.total, p.act, p.won = nil, false, false, false, 0, 0, "", 0
 	}
