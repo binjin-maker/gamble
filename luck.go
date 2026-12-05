@@ -35,6 +35,9 @@ func luckyDraw(d *Deck, score func(Card) float64) Card {
 	return c
 }
 
+// lucky is the chance-game version: true when a losing result has earned one hidden re-roll.
+func lucky() bool { return rand.Float64() < luckChance }
+
 // luckyRand is luckyDraw for the games that deal from an endless deck.
 func luckyRand(score func(Card) float64) Card {
 	c := rand.Intn(52)

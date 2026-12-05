@@ -95,6 +95,9 @@ func (g *Scratch) buy(a *App) {
 	g.price = g.bet.amt
 	a.bal -= g.price
 	g.cells, g.win = scratchRoll()
+	if g.win == 0 && lucky() {
+		g.cells, g.win = scratchRoll()
+	}
 	g.hit, g.open, g.pts, g.done, g.msg, g.phase, g.hasTix = [9][scSampleNX * scSampleNY]bool{}, [9]bool{}, nil, 0, "", 1, true
 	if g.coat != nil {
 		g.coat.Deallocate()

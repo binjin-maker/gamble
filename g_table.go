@@ -259,7 +259,23 @@ func (g *Roulette) Frame(a *App) {
 	}
 	if a.button("Spin", 900, 636, 220, 64, open && g.total() > 0) {
 		g.spinning, g.t0, g.res, g.msg, g.shown = true, a.now, rand.Intn(37), "", -1
+		if g.net(g.res) < 0 && lucky() {
+			if n := rand.Intn(37); g.net(n) > g.net(g.res) {
+				g.res = n
+			}
+		}
 	}
+}
+
+// net is what the table would win or lose you if the ball landed on n.
+func (g *Roulette) net(n int) (v int64) {
+	for id, b := range g.bets {
+		v -= b
+		if rlWins(id, n) {
+			v += b * rlMult(id)
+		}
+	}
+	return
 }
 
 func (g *Roulette) resolve(a *App) {
@@ -487,9 +503,56 @@ func (g *Craps) Frame(a *App) {
 	if a.button("Roll", 900, 636, 220, 64, open && g.total() > 0) {
 		g.rolling, g.t0, g.msg = true, a.now, ""
 		g.d = [2]int{1 + rand.Intn(6), 1 + rand.Intn(6)}
+		if g.net(g.d[0]+g.d[1]) < 0 && lucky() {
+			if d := [2]int{1 + rand.Intn(6), 1 + rand.Intn(6)}; g.net(d[0]+d[1]) > g.net(g.d[0]+g.d[1]) {
+				g.d = d
+			}
+		}
 		g.rot = [2]float64{rand.Float64()*0.5 - 0.25, rand.Float64()*0.5 - 0.25}
 		sfx("dice")
 	}
+}
+
+// net is what a roll totalling s would win or lose you with the bets as they stand.
+func (g *Craps) net(s int) (n int64) {
+	w := func(i int, mult int64) {
+		if mult > 0 {
+			n += g.bets[i] * (mult - 1)
+		} else {
+			n -= g.bets[i]
+		}
+	}
+	switch s {
+	case 3, 4, 9, 10, 11:
+		w(2, 2)
+	case 2:
+		w(2, 3)
+	case 12:
+		w(2, 4)
+	default:
+		w(2, 0)
+	}
+	if s == 7 {
+		w(3, 5)
+	} else {
+		w(3, 0)
+	}
+	if s == 2 || s == 3 || s == 12 {
+		w(4, 8)
+	} else {
+		w(4, 0)
+	}
+	switch {
+	case g.point == 0 && (s == 7 || s == 11), g.point != 0 && s == g.point:
+		w(0, 2)
+		w(1, 0)
+	case g.point == 0 && (s == 2 || s == 3), g.point != 0 && s == 7:
+		w(0, 0)
+		w(1, 2)
+	case g.point == 0 && s == 12:
+		w(0, 0)
+	}
+	return
 }
 
 func (g *Craps) resolve(a *App) {
@@ -701,7 +764,21 @@ func (g *Keno) Frame(a *App) {
 		g.wag = g.bet.amt
 		a.bal -= g.wag
 		g.drawn, g.nd, g.msg, g.phase = [81]bool{}, 0, "", 1
-		for _, n := range rand.Perm(80)[:20] {
+		draw := rand.Perm(80)[:20]
+		hitsOf := func(d []int) (h int) {
+			for _, n := range d {
+				if g.pick[n+1] {
+					h++
+				}
+			}
+			return
+		}
+		if kenoPay[picks][hitsOf(draw)] == 0 && lucky() {
+			if d := rand.Perm(80)[:20]; kenoPay[picks][hitsOf(d)] > 0 {
+				draw = d
+			}
+		}
+		for _, n := range draw {
 			a.after(0.11, func() {
 				g.drawn[n+1] = true
 				g.nd++
@@ -888,7 +965,38 @@ func (g *Slots) Frame(a *App) {
 			g.pos[r] = g.from[r]
 			g.to[r] = n*float64(2+r) + float64(rand.Intn(int(n)))
 		}
+		if g.mult(g.to) == 0 && lucky() {
+			alt := g.to
+			for r := 0; r < 3; r++ {
+				n := float64(len(g.strip[r]))
+				alt[r] = n*float64(2+r) + float64(rand.Intn(int(n)))
+			}
+			if g.mult(alt) > 0 {
+				g.to = alt
+			}
+		}
 	}
+}
+
+// mult is the payout multiple for reels stopping at `to`.
+func (g *Slots) mult(to [3]float64) int64 {
+	var s [3]int
+	ch := 0
+	for r := 0; r < 3; r++ {
+		s[r] = g.strip[r][int(to[r])%len(g.strip[r])]
+		if s[r] == 0 {
+			ch++
+		}
+	}
+	switch {
+	case s[0] == s[1] && s[1] == s[2]:
+		return slotPay[s[0]]
+	case ch == 2:
+		return 3
+	case ch == 1:
+		return 1
+	}
+	return 0
 }
 
 func (g *Slots) resolve(a *App) {

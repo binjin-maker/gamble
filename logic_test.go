@@ -562,3 +562,54 @@ func TestWallet(t *testing.T) {
 		t.Fatalf("after win: blue %d green %d bal %d", a.blue, a.green(), a.bal)
 	}
 }
+
+func TestChanceLuck(t *testing.T) {
+	// craps: the look-ahead must agree with what resolve actually pays
+	for i := 0; i < 20000; i++ {
+		g := newCraps(nil).(*Craps)
+		a := &App{hook: func(*App) {}}
+		for k := range g.bets {
+			g.bets[k] = int64(rand.Intn(4)) * 5
+		}
+		if rand.Intn(2) == 0 {
+			g.point = []int{4, 5, 6, 8, 9, 10}[rand.Intn(6)]
+			g.bets[1] = 0
+		}
+		g.d = [2]int{1 + rand.Intn(6), 1 + rand.Intn(6)}
+		var staked int64
+		for _, b := range g.bets {
+			staked += b
+		}
+		want := g.net(g.d[0] + g.d[1])
+		g.resolve(a)
+		var left int64
+		for _, b := range g.bets {
+			left += b
+		}
+		if got := a.bal + left - staked; got != want {
+			t.Fatalf("craps net: look-ahead %d, resolve %d (roll %v point %d)", want, got, g.d, g.point)
+		}
+	}
+	// slots: payout with and without a re-roll
+	g := newSlots(nil).(*Slots)
+	for _, lc := range []float64{0, 0.6} {
+		var ret int64
+		const n = 200000
+		for i := 0; i < n; i++ {
+			roll := func() (to [3]float64) {
+				for r := range to {
+					to[r] = float64(rand.Intn(len(g.strip[r])))
+				}
+				return
+			}
+			to := roll()
+			if g.mult(to) == 0 && rand.Float64() < lc {
+				if alt := roll(); g.mult(alt) > 0 {
+					to = alt
+				}
+			}
+			ret += g.mult(to)
+		}
+		t.Logf("slots pays back %.0f%% at %.0f%% luck", float64(ret)/n*100, lc*100)
+	}
+}
