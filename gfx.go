@@ -323,6 +323,7 @@ var skins = []Skin{
 	{"Gold Rush", 4000, rgb(255, 248, 220), rgb(246, 228, 170), rgb(190, 30, 20), rgb(92, 62, 0), rgb(218, 168, 22), rgb(172, 122, 6), rgb(255, 238, 160)},
 	{"Neon", 6000, rgb(18, 11, 34), rgb(32, 15, 58), rgb(255, 70, 205), rgb(70, 232, 255), rgb(44, 12, 86), rgb(22, 6, 48), rgb(255, 70, 205)},
 	{"Ice", 10000, rgb(236, 248, 255), rgb(204, 232, 250), rgb(230, 60, 95), rgb(22, 72, 132), rgb(122, 202, 240), rgb(72, 162, 216), rgb(255, 255, 255)},
+	{"Pure Gold", 100000, rgb(246, 202, 72), rgb(226, 172, 40), rgb(150, 28, 20), rgb(74, 46, 0), rgb(232, 182, 44), rgb(190, 136, 14), rgb(255, 242, 176)},
 }
 
 var curSkin int
@@ -401,9 +402,79 @@ func cardMask() {
 	vector.FillPath(scr, rrPath(0, 0, CW, CH, 11), nil, op)
 }
 
+// goldSheen lays the polished-metal bands across a gold card.
+func goldSheen() {
+	poly(rgba(255, 248, 200, 150), 1, 1, 46, 1, 1, 62)
+	poly(rgba(255, 236, 150, 110), 62, 1, 84, 1, 1, 118, 1, 88)
+	poly(rgba(255, 250, 215, 120), 109, 46, 109, 70, 34, 153, 16, 153)
+	poly(rgba(150, 96, 0, 60), 109, 96, 109, 153, 66, 153)
+	poly(rgba(150, 96, 0, 45), 1, 126, 1, 153, 22, 153)
+}
+
+func renderGold(id int, k Skin) {
+	hi, lo := rgb(255, 244, 184), rgb(150, 100, 8)
+	rrect(0, 0, CW, CH, 11, rgb(120, 78, 0))
+	if id == 52 {
+		rrect(1, 1, CW-2, CH-2, 10, rgb(236, 186, 48))
+		goldSheen()
+		for i := -8; i < 12; i++ {
+			line(float64(i)*14, 0, float64(i)*14+110, 154, 1, rgba(130, 84, 0, 90))
+			line(float64(i)*14+110, 0, float64(i)*14, 154, 1, rgba(130, 84, 0, 90))
+		}
+		circle(55, 77, 33, rgb(120, 78, 0))
+		circle(55, 77, 30, rgb(246, 204, 76))
+		ring(55, 77, 25, 2, lo)
+		fillP(suitPath(3, 56, 78, 34), hi)
+		fillP(suitPath(3, 55, 77, 34), rgb(110, 70, 0))
+		rrectS(3, 3, CW-6, CH-6, 9, 3, hi)
+		rrectS(8, 8, CW-16, CH-16, 5, 1.5, lo)
+		for _, p := range [][2]float64{{16, 16}, {94, 16}, {16, 138}, {94, 138}} {
+			star(p[0], p[1], 6, hi)
+		}
+		cardMask()
+		return
+	}
+	rrect(1, 1, CW-2, CH-2, 10, k.face)
+	goldSheen()
+	rrectS(3, 3, CW-6, CH-6, 9, 3, hi)
+	rrectS(7.5, 7.5, CW-15, CH-15, 5, 1.2, lo)
+	star(96, 140, 5, hi)
+	star(14, 140, 5, hi)
+	r, s := id%13, id/13
+	c := k.blk
+	if s == 1 || s == 2 {
+		c = k.red
+	}
+	rs := rankStr[r]
+	if r == 8 {
+		txt(rs, 11, 28, 32, hi, -1)
+		txt(rs, 10, 27, 32, c, -1)
+	} else {
+		txt(rs, 14, 28, 36, hi, -1)
+		txt(rs, 13, 27, 36, c, -1)
+	}
+	// engraved look: a bright edge under each shape, then the dark fill
+	fillP(suitPath(s, 25.2, 60.2, 21), hi)
+	fillP(suitPath(s, 24, 59, 21), c)
+	fillP(suitPath(s, 83.2, 31.2, 34), hi)
+	fillP(suitPath(s, 82, 30, 34), c)
+	fillP(suitPath(s, 56.5, 106.5, 76), hi)
+	fillP(suitPath(s, 55, 105, 76), c)
+	sh := rgba(255, 226, 120, 130)
+	if s == 1 || s == 2 {
+		sh = rgba(255, 150, 120, 120)
+	}
+	fillP(suitPathEx(s, 52, 99, 38, false), sh)
+	cardMask()
+}
+
 func renderCard(id int, k Skin) {
 	if k.name == "Ice" {
 		renderIce(id, k)
+		return
+	}
+	if k.name == "Pure Gold" {
+		renderGold(id, k)
 		return
 	}
 	rrect(0, 0, CW, CH, 11, rgba(60, 60, 60, 200))
@@ -502,6 +573,36 @@ func drawCardS(skin, id int, cx, cy, sc, rot, xs float64, tint float64) {
 		op.ColorScale.Scale(float32(tint), float32(tint), float32(tint), 1)
 	}
 	scr.DrawImage(im, op)
+	if skins[skin].name == "Pure Gold" && xs > 0.6 {
+		// a wave of light rolls across every gold card on the table
+		if g := math.Sin(iceClock*2.2 - cx*0.012 - cy*0.006); g > 0.55 {
+			fl := base(0, 0)
+			fl.Blend = ebiten.BlendLighter
+			fl.ColorScale.ScaleAlpha(float32((g - 0.55) * 0.9))
+			scr.DrawImage(im, fl)
+		}
+		st := spriteImg("pstar", 32, 32, func() {
+			poly(cWhite, 16, 0, 19, 13, 32, 16, 19, 19, 16, 32, 13, 19, 0, 16, 13, 13)
+		})
+		for i, p := range [][2]float64{{-38, -60}, {36, -40}, {-30, 10}, {40, 30}, {-12, 62}, {30, 66}, {2, -22}} {
+			tw := math.Sin(iceClock*3.1 + float64(i)*1.7 + cx*0.013)
+			if tw <= 0 {
+				continue
+			}
+			tw = tw * tw
+			o := &ebiten.DrawImageOptions{Filter: ebiten.FilterLinear, Blend: ebiten.BlendLighter}
+			o.GeoM.Translate(-sprPad-16*S, -sprPad-16*S)
+			f := (0.4 + 0.5*tw) * sc
+			o.GeoM.Scale(f, f)
+			o.GeoM.Rotate(iceClock * 0.9)
+			o.GeoM.Translate(p[0]*S*sc*xs, p[1]*S*sc)
+			o.GeoM.Rotate(rot)
+			o.GeoM.Translate(float64(X(cx)), float64(Y(cy)))
+			o.ColorScale.Scale(1, 0.93, 0.6, 1)
+			o.ColorScale.ScaleAlpha(float32(tw))
+			scr.DrawImage(st, o)
+		}
+	}
 	if skins[skin].name == "Ice" && xs > 0.6 {
 		st := spriteImg("pstar", 32, 32, func() {
 			poly(cWhite, 16, 0, 19, 13, 32, 16, 19, 19, 16, 32, 13, 19, 0, 16, 13, 13)
