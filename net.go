@@ -164,22 +164,29 @@ func (h *nHost) remove(p *nPlayer, now float64) {
 }
 
 // rotate runs between hands: whoever is first in line takes a seat, and if the table is
-// full the player who has been sitting longest goes to the back of the line.
+// full the guest who has been sitting longest goes to the back of the line.
 func (h *nHost) rotate(now float64) {
 	if len(h.queue) == 0 {
 		return
 	}
 	in := h.queue[0]
 	if len(h.seats) >= h.info.Max {
-		out := h.seats[0]
+		// the host never gives up their seat
+		var out *nPlayer
 		for _, p := range h.seats {
-			if p.chips < h.game.minChips() { // broke players give up their seat first
+			if p.local {
+				continue
+			}
+			if p.chips < h.game.minChips() { // broke players go first
 				out = p
 				break
 			}
-			if p.sat < out.sat {
+			if out == nil || p.sat < out.sat {
 				out = p
 			}
+		}
+		if out == nil {
+			return
 		}
 		for i, p := range h.seats {
 			if p == out {
@@ -690,7 +697,7 @@ func (s *Net) frameSetup(a *App) {
 	s.seats = max(2, min(def.maxP, s.seats))
 	s.seats += a.stepper("Seats", fmt.Sprint(s.seats), 318, s.seats > 2, s.seats < def.maxP)
 	s.feeI += a.stepper("Entrance fee", fmtN(netFees[s.feeI]), 382, s.feeI > 0, s.feeI < len(netFees)-1)
-	txt("The fee is paid to you by everyone who joins. Extra players wait in line and rotate in each round.", 640, 462, 17, rgba(255, 255, 255, 170), 0)
+	txt("The fee is paid to you by everyone who joins. Extra players wait in line and rotate in each round; you always keep your seat.", 640, 462, 17, rgba(255, 255, 255, 170), 0)
 	txt("Chips are everyone's own balance. Luck and upgrades don't work at online tables.", 640, 488, 17, rgba(255, 255, 255, 170), 0)
 	if a.button("Back", 400, 628, 180, 64, true) {
 		s.mode = 0

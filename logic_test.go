@@ -646,3 +646,23 @@ func TestRoyalty(t *testing.T) {
 		t.Fatalf("royal 21: %v %q bal %d pot %d", ws, why, a.bal-bal, g.pot-pot)
 	}
 }
+
+func TestHostKeepsSeat(t *testing.T) {
+	h := &nHost{mk: func() hostGame { return &nhe{bb: 10} }}
+	h.info.Max = 2
+	h.game = h.mk()
+	host := &nPlayer{name: "host", local: true, chips: 1000}
+	b, c := &nPlayer{name: "b", chips: 1000}, &nPlayer{name: "c", chips: 1000}
+	h.add(host, 0)
+	h.add(b, 1)
+	h.add(c, 2)
+	for i := 0; i < 6; i++ {
+		h.rotate(float64(10 + i))
+		if h.seats[0] != host && h.seats[1] != host {
+			t.Fatalf("host lost their seat on rotation %d", i)
+		}
+	}
+	if len(h.queue) != 1 || len(h.seats) != 2 {
+		t.Fatalf("seats %d queue %d", len(h.seats), len(h.queue))
+	}
+}
