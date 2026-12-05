@@ -14,6 +14,8 @@ type saveData struct {
 	Owned   []int    `json:"owned"`
 	Fx      int      `json:"fx"`
 	OwnedFx []int    `json:"owned_fx"`
+	Luck    int      `json:"luck"`
+	Grace   int      `json:"grace"`
 }
 
 func savePath() string {
@@ -49,6 +51,8 @@ func (a *App) load() {
 			if a.ownedFx[s.Fx] {
 				a.fx = s.Fx
 			}
+			a.luckLv = max(0, min(s.Luck, len(luckLevels)-1))
+			a.grace = max(0, min(s.Grace, len(graceLevels)-1))
 		}
 	}
 	a.savedB, a.savedS = a.bal, a.sound
@@ -73,6 +77,6 @@ func (a *App) save() {
 	for k := range a.ownedFx {
 		ofx = append(ofx, k)
 	}
-	b, _ := json.Marshal(saveData{a.bal, a.sound, seen, a.skin, owned, a.fx, ofx})
+	b, _ := json.Marshal(saveData{a.bal, a.sound, seen, a.skin, owned, a.fx, ofx, a.luckLv, a.grace})
 	os.WriteFile(p, b, 0o644)
 }

@@ -33,6 +33,7 @@ type App struct {
 	sound bool
 
 	mx, my            float64
+	down              bool
 	click, clickLatch bool
 	now, dt           float64
 	last              time.Time
@@ -54,6 +55,8 @@ type App struct {
 	quit     bool
 	updT     float64
 	broke    brokeState
+	luckLv   int
+	grace    int
 	title    string
 	skin     int
 	owned    map[int]bool
@@ -222,11 +225,13 @@ func (a *App) Draw(screen *ebiten.Image) {
 	if a.hook == nil {
 		cx, cy := ebiten.CursorPosition()
 		a.mx, a.my = (float64(cx)-OX)/S, (float64(cy)-OY)/S
+		a.down = ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft)
 	}
 	a.click = a.clickLatch
 	a.clickLatch = false
 
 	purgeSprites()
+	luckChance = float64(luckLevels[a.luckLv].pct) / 100
 	a.runQueue()
 	feltBG()
 
@@ -248,7 +253,7 @@ func (a *App) Draw(screen *ebiten.Image) {
 		a.drawConfirm()
 	} else if broke {
 		if a.broke.line == nil {
-			a.broke.next()
+			a.broke.next(a.refill())
 		}
 		h := 210 + float64(len(a.broke.line))*30
 		y := (H - h) / 2
@@ -262,7 +267,7 @@ func (a *App) Draw(screen *ebiten.Image) {
 			}
 		})
 		if a.button(a.broke.btn, 520, y+h-84, 240, 58, true) {
-			a.bal = 500
+			a.bal = a.refill()
 			a.broke.line = nil
 			sfx("chip")
 		}

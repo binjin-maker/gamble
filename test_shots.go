@@ -54,7 +54,7 @@ func setupTest(a *App) {
 		case "fx":
 			a.fx = int(num(1))
 		case "tab":
-			a.scene.(*Shop).tab = 1
+			a.scene.(*Shop).tab = int(num(1))
 		case "seenall":
 			for k := range helpText {
 				a.seen[k] = true
@@ -67,6 +67,11 @@ func setupTest(a *App) {
 				}
 				fmt.Println("DBG now", a.now, "stage", g.stage, "turn", g.turn, "wait", g.wait, "busy", a.busy(), "q", len(a.q.steps), "btn", g.btn, acted)
 			}
+		case "press":
+			a.mx, a.my = num(1), num(2)
+			a.down = true
+		case "release":
+			a.down = false
 		case "menu":
 			a.setScene(a.menu)
 		case "bal":

@@ -30,7 +30,12 @@ func (g *TCP) tDeal(a *App) {
 		for k := 1; k <= n; k++ {
 			s := g.seats[(g.btn+k)%n]
 			a.after(0.09, func() {
-				c := newV(d.draw(), 0, 0, s.me)
+				var c *vcard
+				if s.me {
+					c = newV(luckyDraw(d, setScore(cardsOf(s.cs), 3)), 0, 0, true)
+				} else {
+					c = newV(d.draw(), 0, 0, false)
+				}
 				if !s.me {
 					house(c)
 				}

@@ -164,6 +164,21 @@ func newMenu() *Menu {
 			circle(x, y, 44, rgba(0, 0, 0, 90))
 			otxtRaw("8", x, y, 78, cWhite, 0)
 		}},
+		{"Scratch Tickets", newScratch, rgb(214, 44, 110), func(x, y float64) {
+			rrect(x-70, y-44, 140, 92, 12, rgb(250, 214, 70))
+			rrectS(x-70, y-44, 140, 92, 12, 3, rgb(200, 30, 60))
+			for i := 0; i < 6; i++ {
+				cx, cy := x-44+float64(i%3)*44, y-18+float64(i/3)*40
+				rrect(cx-18, cy-15, 36, 30, 6, rgb(190, 196, 208))
+			}
+			rrect(x-18, y-33, 36, 30, 6, cWhite)
+			txt("50", x, y-18, 17, rgb(40, 30, 10), 0)
+			rrect(x+26, y+7, 36, 30, 6, cWhite)
+			txt("50", x+44, y+22, 17, rgb(40, 30, 10), 0)
+			line(x-52, y+34, x-36, y+10, 9, cWhite)
+			circle(x-58, y+40, 14, rgb(200, 150, 20))
+			circle(x-58, y+40, 10, rgb(250, 215, 80))
+		}},
 		{"Roulette", newRoulette, rgb(20, 22, 28), func(x, y float64) {
 			circle(x, y+2, 54, rgb(200, 160, 60))
 			circle(x, y+2, 50, rgb(92, 52, 20))

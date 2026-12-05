@@ -103,6 +103,10 @@ func (g *Crazy8) take(i int) bool {
 		return false
 	}
 	s := g.s[i]
+	if n := len(g.stock); s.me && n >= 2 && len(g.pile) > 0 && rand.Float64() < luckChance &&
+		!g.playable(g.stock[n-1]) && g.playable(g.stock[n-2]) {
+		g.stock[n-1], g.stock[n-2] = g.stock[n-2], g.stock[n-1]
+	}
 	c := newV(g.stock[len(g.stock)-1], 0, 0, s.me)
 	g.stock = g.stock[:len(g.stock)-1]
 	c.x, c.y, c.sc = c8StockX, c8Y, 0.82

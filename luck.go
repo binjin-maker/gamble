@@ -1,0 +1,83 @@
+package main
+
+import "math/rand"
+
+// Upgrades: Luck nudges the cards you are dealt; Gracefulness raises your bankruptcy refill.
+
+var luckLevels = []struct {
+	pct   int
+	price int64
+}{{0, 0}, {3, 750}, {6, 1500}, {9, 2500}, {12, 5000}, {15, 10000}}
+
+// each refill costs more to unlock than it hands out
+var graceLevels = []struct {
+	refill, price int64
+}{{500, 0}, {1000, 1500}, {2000, 3000}, {3500, 5000}, {5000, 7500}, {7500, 10000}}
+
+var luckChance float64
+
+func (a *App) refill() int64 { return graceLevels[a.grace].refill }
+
+// luckyDraw deals the next card. With your Luck chance it peeks at one more and gives you
+// whichever is better for you right now; the other goes back into the deck.
+func luckyDraw(d *Deck, score func(Card) float64) Card {
+	c := d.draw()
+	if len(d.c) > 0 && rand.Float64() < luckChance {
+		c2 := d.draw()
+		if score(c2) > score(c) {
+			c, c2 = c2, c
+		}
+		i := rand.Intn(len(d.c) + 1)
+		d.c = append(d.c, 0)
+		copy(d.c[i+1:], d.c[i:])
+		d.c[i] = c2
+	}
+	return c
+}
+
+// luckyRand is luckyDraw for the games that deal from an endless deck.
+func luckyRand(score func(Card) float64) Card {
+	c := rand.Intn(52)
+	if rand.Float64() < luckChance {
+		if c2 := rand.Intn(52); score(c2) > score(c) {
+			c = c2
+		}
+	}
+	return c
+}
+
+func bjScore(cs []*vcard) func(Card) float64 {
+	return func(c Card) float64 {
+		t := bjTotal(append(append([]*vcard{}, cs...), &vcard{c: c}))
+		if t > 21 {
+			return -1
+		}
+		return float64(t)
+	}
+}
+
+// setScore rates a card for poker-style hands: the finished hand if this card completes it,
+// otherwise how well it pairs up, suits up and how high it is.
+func setScore(have []Card, size int) func(Card) float64 {
+	return func(c Card) float64 {
+		h := append(append([]Card{}, have...), c)
+		if len(h) == size && size == 5 {
+			return float64(eval5(h))
+		}
+		if len(h) == size && size == 3 {
+			return float64(eval3(h))
+		}
+		s := float64(rankOf(c))
+		for _, o := range have {
+			if rankOf(o) == rankOf(c) {
+				s += 40
+			}
+			if suitOf(o) == suitOf(c) {
+				s += 4
+			}
+		}
+		return s
+	}
+}
+
+func rankScore(c Card) float64 { return float64(rankOf(c)) }

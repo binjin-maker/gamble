@@ -196,7 +196,7 @@ func (g *War) Frame(a *App) {
 			a.bal -= g.wag
 			g.pl, g.dl, g.burn, g.msg, g.phase, g.pend = nil, nil, nil, "", 2, 0
 			d := newDeck(1)
-			a.after(0.1, func() { g.pl = append(g.pl, newV(d.draw(), 0, 0, true)) })
+			a.after(0.1, func() { g.pl = append(g.pl, newV(luckyDraw(d, rankScore), 0, 0, true)) })
 			a.after(0.35, func() { g.dl = append(g.dl, house(newV(d.draw(), 0, 0, true))) })
 			a.after(0.6, func() {
 				p, dd := rankOf(g.pl[0].c), rankOf(g.dl[0].c)
@@ -232,7 +232,7 @@ func (g *War) Frame(a *App) {
 					g.burn = append(g.burn, c2)
 				})
 			}
-			a.after(0.4, func() { g.pl = append(g.pl, newV(rand.Intn(52), 0, 0, true)) })
+			a.after(0.4, func() { g.pl = append(g.pl, newV(luckyRand(rankScore), 0, 0, true)) })
 			a.after(0.35, func() { g.dl = append(g.dl, house(newV(rand.Intn(52), 0, 0, true))) })
 			a.after(0.6, func() {
 				g.raise = g.pend
@@ -340,7 +340,12 @@ func (g *HiLo) Frame(a *App) {
 
 func (g *HiLo) guess(a *App, higher bool, m float64) {
 	prev := rankOf(g.cs[len(g.cs)-1].c)
-	c := rand.Intn(52)
+	c := luckyRand(func(x Card) float64 {
+		if r := rankOf(x); r != prev && (r > prev) == higher {
+			return 1
+		}
+		return 0
+	})
 	g.cs = append(g.cs, newV(c, 0, 0, true))
 	g.msg = ""
 	a.after(0.45, func() {
@@ -473,7 +478,17 @@ func (g *RedDog) Frame(a *App) {
 
 func (g *RedDog) third(a *App, d *Deck, spread int) {
 	g.phase = 2
-	a.after(0.4, func() { g.cs = append(g.cs, newV(d.draw(), 0, 0, true)) })
+	a.after(0.4, func() {
+		r0, r1 := rankOf(g.cs[0].c), rankOf(g.cs[1].c)
+		lo, hi := min(r0, r1), max(r0, r1)
+		g.cs = append(g.cs, newV(luckyDraw(d, func(x Card) float64 {
+			r := rankOf(x)
+			if (spread == 0 && r == r0) || (r > lo && r < hi) {
+				return 1
+			}
+			return 0
+		}), 0, 0, true))
+	})
 	a.after(0.6, func() {
 		r0, r1, r := rankOf(g.cs[0].c), rankOf(g.cs[1].c), rankOf(g.cs[2].c)
 		lo, hi := min(r0, r1), max(r0, r1)

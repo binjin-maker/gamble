@@ -56,7 +56,12 @@ func (g *Draw5) deal(a *App) {
 }
 
 func (g *Draw5) give(s *pSeat) {
-	c := newV(g.deck.draw(), 0, 0, s.me)
+	var c *vcard
+	if s.me {
+		c = newV(luckyDraw(g.deck, setScore(cardsOf(s.cs), 5)), 0, 0, true)
+	} else {
+		c = newV(g.deck.draw(), 0, 0, false)
+	}
 	if !s.me {
 		house(c)
 	}
@@ -389,9 +394,17 @@ func (g *Draw5) award(a *App, ws []int, shown bool) {
 func (g *Draw5) swapMine(a *App) {
 	me := g.seats[0]
 	n := 0
+	var keep []Card
+	for _, c := range me.cs {
+		if !g.swap[c] {
+			keep = append(keep, c.c)
+		}
+	}
 	for k, c := range me.cs {
 		if g.swap[c] {
-			me.cs[k] = newV(g.deck.draw(), 0, 0, true)
+			nc := newV(luckyDraw(g.deck, setScore(keep, 5)), 0, 0, true)
+			keep = append(keep, nc.c)
+			me.cs[k] = nc
 			n++
 		}
 	}

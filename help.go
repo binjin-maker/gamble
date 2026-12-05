@@ -83,6 +83,13 @@ var helpText = map[string][]string{
 		"Nothing fits? Draw one. You can play it if it fits, otherwise pass.",
 		"If nobody can move, fewest cards wins. Ties split and odd chips are voided.",
 	},
+	"Scratch Tickets": {
+		"Set the ticket price with the chips and hit Buy Ticket.",
+		"Hold the mouse button and rub the nine silver panels to scratch them off.",
+		"Find the same amount three times and you win that amount.",
+		"Prizes go from your money back up to 1,000 times the ticket price.",
+		"Reveal All scratches the rest for you.",
+	},
 	"Roulette": {
 		"Pick a chip, then click numbers or outside bets to place it.",
 		"A single number pays 35 to 1. Dozens and columns pay 2 to 1.",

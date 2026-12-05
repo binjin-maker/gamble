@@ -138,11 +138,11 @@ func wrapText(s string, size, maxW float64) []string {
 }
 
 // next picks a line without repeating until all of them have been used.
-func (b *brokeState) next() {
+func (b *brokeState) next(amt int64) {
 	if len(b.order) == 0 {
 		b.order = rand.Perm(len(brokeLines))
 	}
-	b.line = wrapText(brokeLines[b.order[0]], 22, 520)
+	b.line = wrapText(strings.ReplaceAll(brokeLines[b.order[0]], "500", fmtN(amt)), 22, 520)
 	b.order = b.order[1:]
 	b.btn = brokeThanks[rand.Intn(len(brokeThanks))]
 }

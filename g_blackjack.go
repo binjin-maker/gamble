@@ -162,6 +162,11 @@ func (g *BJ) Frame(a *App) {
 
 func (g *BJ) card(up bool) *vcard { return newV(g.shoe.draw(), 640, 300, up) }
 
+// mine deals to your hand, where Luck applies.
+func (g *BJ) mine(h *bjHand) *vcard {
+	return newV(luckyDraw(g.shoe, bjScore(h.cs)), 640, 300, true)
+}
+
 func (g *BJ) deal(a *App) {
 	if len(g.shoe.c) < 60 {
 		g.shoe = newDeck(6)
@@ -169,9 +174,9 @@ func (g *BJ) deal(a *App) {
 	h := &bjHand{bet: g.bet.amt}
 	a.bal -= h.bet
 	g.dealer, g.hands, g.cur, g.msg, g.phase = nil, []*bjHand{h}, 0, "", 2
-	a.after(0.05, func() { h.cs = append(h.cs, g.card(true)) })
+	a.after(0.05, func() { h.cs = append(h.cs, g.mine(h)) })
 	a.after(0.28, func() { g.dealer = append(g.dealer, house(g.card(true))) })
-	a.after(0.28, func() { h.cs = append(h.cs, g.card(true)) })
+	a.after(0.28, func() { h.cs = append(h.cs, g.mine(h)) })
 	a.after(0.28, func() { g.dealer = append(g.dealer, house(g.card(false))) })
 	a.after(0.45, func() {
 		if bjTotal(h.cs) == 21 || bjTotal(g.dealer) == 21 {
@@ -189,7 +194,7 @@ func (g *BJ) hit(a *App, double bool) {
 		h.bet *= 2
 		sfx("chip")
 	}
-	h.cs = append(h.cs, g.card(true))
+	h.cs = append(h.cs, g.mine(h))
 	if double || bjTotal(h.cs) >= 21 {
 		a.after(0.5, func() { g.next(a) })
 	}
@@ -202,8 +207,8 @@ func (g *BJ) split(a *App) {
 	a.bal -= h.bet
 	g.hands = append(g.hands, h2)
 	sfx("chip")
-	a.after(0.3, func() { h.cs = append(h.cs, g.card(true)) })
-	a.after(0.3, func() { h2.cs = append(h2.cs, g.card(true)) })
+	a.after(0.3, func() { h.cs = append(h.cs, g.mine(h)) })
+	a.after(0.3, func() { h2.cs = append(h2.cs, g.mine(h2)) })
 	a.after(0.3, func() {
 		if bjTotal(h.cs) == 21 {
 			g.next(a)

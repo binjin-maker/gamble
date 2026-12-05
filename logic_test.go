@@ -459,3 +459,73 @@ func TestBJPlusComp(t *testing.T) {
 	}
 	t.Logf("you won %d of 3000, all-bust refunds %d", wins, refunds)
 }
+
+func TestScratch(t *testing.T) {
+	var wag, ret float64
+	wins := 0
+	for i := 0; i < 2000000; i++ {
+		cells, win := scratchRoll()
+		count := map[int64]int{}
+		for _, c := range cells {
+			if c == 0 {
+				t.Fatal("empty panel")
+			}
+			count[c]++
+		}
+		three := int64(0)
+		for m, n := range count {
+			if n > 3 {
+				t.Fatalf("%d appears %d times", m, n)
+			}
+			if n == 3 {
+				if three != 0 {
+					t.Fatal("two prizes on one ticket")
+				}
+				three = m
+			}
+		}
+		if three != win {
+			t.Fatalf("ticket shows %d but pays %d", three, win)
+		}
+		wag++
+		ret += float64(win)
+		if win > 0 {
+			wins++
+		}
+	}
+	rtp := ret / wag
+	t.Logf("scratch rtp %.3f, winning tickets %.1f%%", rtp, float64(wins)/wag*100)
+	if rtp < 0.8 || rtp > 0.98 {
+		t.Fatalf("rtp %f", rtp)
+	}
+}
+
+func TestLuck(t *testing.T) {
+	for i := 1; i < len(graceLevels); i++ {
+		if graceLevels[i].price <= graceLevels[i].refill {
+			t.Fatalf("grace level %d costs %d but hands out %d", i, graceLevels[i].price, graceLevels[i].refill)
+		}
+	}
+	bust := func(luck float64) float64 {
+		luckChance = luck
+		defer func() { luckChance = 0 }()
+		n, busts := 200000, 0
+		for i := 0; i < n; i++ {
+			d := newDeck(1)
+			hand := []*vcard{{c: c("Tc")}, {c: c("6d")}}
+			x := luckyDraw(d, bjScore(hand))
+			if len(d.c) != 51 {
+				t.Fatalf("deck has %d cards after a lucky draw", len(d.c))
+			}
+			if bjTotal(append(hand, &vcard{c: x})) > 21 {
+				busts++
+			}
+		}
+		return float64(busts) / float64(n)
+	}
+	b0, b15 := bust(0), bust(0.15)
+	t.Logf("hitting 16: bust %.1f%% with no luck, %.1f%% at +15%%", b0*100, b15*100)
+	if b15 >= b0 {
+		t.Fatal("luck did not help")
+	}
+}

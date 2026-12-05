@@ -107,7 +107,7 @@ func (g *VP) Frame(a *App) {
 			g.cs, g.hold, g.hit, g.msg = nil, [5]bool{}, -1, ""
 			d := newDeck(1)
 			for i := 0; i < 5; i++ {
-				a.after(0.12, func() { g.cs = append(g.cs, newV(d.draw(), 0, 0, true)) })
+				a.after(0.12, func() { g.cs = append(g.cs, newV(luckyDraw(d, setScore(cardsOf(g.cs), 5)), 0, 0, true)) })
 			}
 			a.after(0.2, func() { g.phase = 1; g.deck = d })
 			g.phase = 2
@@ -122,7 +122,15 @@ func (g *VP) Frame(a *App) {
 				if !g.hold[i] {
 					i := i
 					g.cs[i].up = false
-					a.after(0.15, func() { g.cs[i] = newV(g.deck.draw(), 0, 0, true) })
+					a.after(0.15, func() {
+						var rest []Card
+						for k, c := range g.cs {
+							if k != i && c.up {
+								rest = append(rest, c.c)
+							}
+						}
+						g.cs[i] = newV(luckyDraw(g.deck, setScore(rest, len(rest)+1)), 0, 0, true)
+					})
 				}
 			}
 			a.after(0.5, func() {
@@ -250,7 +258,7 @@ func (g *TCP) Frame(a *App) {
 			g.pl, g.dl, g.msg, g.lines, g.phase, g.played = nil, nil, "", nil, 2, false
 			d := newDeck(1)
 			for i := 0; i < 3; i++ {
-				a.after(0.2, func() { g.pl = append(g.pl, newV(d.draw(), 0, 0, true)) })
+				a.after(0.2, func() { g.pl = append(g.pl, newV(luckyDraw(d, setScore(cardsOf(g.pl), 3)), 0, 0, true)) })
 				a.after(0.2, func() { g.dl = append(g.dl, house(newV(d.draw(), 0, 0, false))) })
 			}
 			a.after(0.3, func() { g.phase = 1 })

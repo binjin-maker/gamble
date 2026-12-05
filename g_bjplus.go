@@ -280,11 +280,12 @@ func (g *BJPlus) card(up bool) *vcard {
 }
 
 func (g *BJPlus) seatCard(s *bpSeat) *vcard {
-	c := g.card(true)
-	if !s.me {
-		house(c)
+	if s.me {
+		c := newV(luckyDraw(g.shoe, bjScore(s.cs)), 640, 300, true)
+		c.sc = 0.72
+		return c
 	}
-	return c
+	return house(g.card(true))
 }
 
 func (g *BJPlus) deal(a *App) {
@@ -588,7 +589,7 @@ func (g *BJPlus) Frame(a *App) {
 	} else if g.turn == bpMe && !a.busy() {
 		s := g.s[bpMe]
 		if a.button("Hit", 520, 636, 170, 64, true) {
-			s.cs = append(s.cs, g.card(true))
+			s.cs = append(s.cs, g.seatCard(s))
 			if bjTotal(s.cs) >= 21 {
 				a.after(0.6, func() { g.next(a) })
 			}
@@ -604,7 +605,7 @@ func (g *BJPlus) Frame(a *App) {
 				a.fly(pileCols(s.bet)[0].d, 977, 668, s.x+44, 312, 29, 15, 0, nil)
 			}
 			s.bet *= 2
-			s.cs = append(s.cs, g.card(true))
+			s.cs = append(s.cs, g.seatCard(s))
 			a.after(0.7, func() { g.next(a) })
 		}
 	}

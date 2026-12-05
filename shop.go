@@ -57,8 +57,8 @@ func (s *Shop) Frame(a *App) {
 		a.setScene(a.menu)
 		return
 	}
-	for i, n := range []string{"Card Skins", "Move Effects"} {
-		x := 420 + float64(i)*230
+	for i, n := range []string{"Card Skins", "Move Effects", "Upgrades"} {
+		x := 305 + float64(i)*230
 		if s.tab == i {
 			pill(n, x+105, 110, 24, cGold, cBlack)
 		} else if a.button(n, x, 88, 210, 44, true) {
@@ -66,6 +66,10 @@ func (s *Shop) Frame(a *App) {
 			a.parts = nil
 			s.init = false
 		}
+	}
+	if s.tab == 2 {
+		s.upgrades(a)
+		return
 	}
 	if s.tab == 0 {
 		for i, k := range skins {
@@ -107,4 +111,76 @@ func (s *Shop) Frame(a *App) {
 		}
 	}
 	s.init = true
+}
+
+func upgradeTile(a *App, x float64, key, name string, lv, maxLv int, now, next string, price int64, art func(), blurb []string) bool {
+	const w, h, y = 520.0, 420.0, 160.0
+	sprite(fmt.Sprint("upg|", key, lv), x-4, y-4, w+8, h+14, func() {
+		rrect(4, 10, w, h, 18, rgba(0, 0, 0, 80))
+		rrect(4, 4, w, h, 18, rgb(12, 74, 30))
+		rrectS(4, 4, w, h, 18, 2, rgba(255, 215, 80, 110))
+		art()
+		otxtRaw(name, 4+w/2+50, 62, 36, cGold, 0)
+		for i, l := range blurb {
+			txt(l, 4+w/2, 150+float64(i)*26, 18, cWhite, 0)
+		}
+		for i := 0; i < maxLv; i++ {
+			c := rgba(0, 0, 0, 120)
+			if i < lv {
+				c = cGold
+			}
+			rrect(4+w/2-float64(maxLv)*29+float64(i)*58+6, 232, 46, 14, 7, c)
+		}
+		txt("Now: "+now, 4+w/2, 276, 22, cWhite, 0)
+		if next != "" {
+			txt("Next: "+next, 4+w/2, 306, 22, cGold, 0)
+		}
+	})
+	if lv >= maxLv {
+		pill("Maxed out", x+w/2, y+h-52, 22, cGold, cBlack)
+		return false
+	}
+	if a.button("Upgrade  "+fmtN(price), x+w/2-140, y+h-80, 280, 56, a.bal >= price) {
+		a.bal -= price
+		sfx("bigwin")
+		return true
+	}
+	return false
+}
+
+func (s *Shop) upgrades(a *App) {
+	lv := a.luckLv
+	next, price := "", int64(0)
+	if lv+1 < len(luckLevels) {
+		next, price = fmt.Sprintf("+%d%% luck", luckLevels[lv+1].pct), luckLevels[lv+1].price
+	}
+	if upgradeTile(a, 100, "luck", "Luck", lv, len(luckLevels)-1, fmt.Sprintf("+%d%% luck", luckLevels[lv].pct), next, price, func() {
+		g := rgb(40, 180, 80)
+		line(84, 78, 96, 112, 5, rgb(30, 130, 60))
+		for _, p := range [][2]float64{{70, 50}, {98, 50}, {70, 78}, {98, 78}} {
+			circle(p[0], p[1], 17, g)
+		}
+		circle(84, 64, 8, rgb(30, 140, 62))
+	}, []string{"When a card is dealt to you, there's a chance the deck", "slips you a better one for that moment.", "Works in card games where you hold your own hand."}) {
+		a.luckLv++
+		a.save()
+		a.say(fmt.Sprintf("Luck is now +%d%%", luckLevels[a.luckLv].pct))
+	}
+	gv := a.grace
+	next, price = "", 0
+	if gv+1 < len(graceLevels) {
+		next, price = "start over with "+fmtN(graceLevels[gv+1].refill), graceLevels[gv+1].price
+	}
+	if upgradeTile(a, 660, "grace", "Gracefulness", gv, len(graceLevels)-1, "start over with "+fmtN(graceLevels[gv].refill), next, price, func() {
+		wedge(84, 66, 0.1, 40, math.Pi, 2*math.Pi, rgb(230, 70, 70))
+		wedge(84, 66, 0.1, 40, math.Pi*1.33, math.Pi*1.66, cWhite)
+		line(44, 66, 84, 112, 2, cWhite)
+		line(124, 66, 84, 112, 2, cWhite)
+		line(84, 66, 84, 112, 2, cWhite)
+		chipRaw(84, 114, 11, 100, false)
+	}, []string{"Go broke more gracefully: the hand-out you get", "when you hit zero gets bigger.", "Each level costs more than it hands back."}) {
+		a.grace++
+		a.save()
+		a.say("You now start over with " + fmtN(a.refill()))
+	}
 }

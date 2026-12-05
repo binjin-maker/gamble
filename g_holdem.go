@@ -199,7 +199,12 @@ func (g *Holdem) start(a *App) {
 		for k := 1; k <= 4; k++ {
 			i := (g.dealer + k) % 4
 			a.after(0.17, func() {
-				c := newV(g.deck.draw(), 0, 0, i == 0)
+				var c *vcard
+				if i == 0 {
+					c = newV(luckyDraw(g.deck, setScore(cardsOf(g.p[0].cs), 0)), 0, 0, true)
+				} else {
+					c = newV(g.deck.draw(), 0, 0, false)
+				}
 				if i != 0 {
 					house(c)
 				}

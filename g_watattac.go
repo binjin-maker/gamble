@@ -173,7 +173,15 @@ func (g *Watattac) speak(a *App, i int, s string) {
 // give deals a card; pulled cards (the 3rd onward) land face up for everyone to see.
 func (g *Watattac) give(i int) {
 	s := g.s[i]
-	c := newV(g.deck.draw(), 0, 0, s.me || len(s.cs) >= 2)
+	var c *vcard
+	if s.me && g.mid != nil {
+		have := cardsOf(s.cs)
+		c = newV(luckyDraw(g.deck, func(x Card) float64 {
+			return -float64(iabs(wtTotal(append(append([]Card{}, have...), x), g.mid.c) - 20))
+		}), 0, 0, true)
+	} else {
+		c = newV(g.deck.draw(), 0, 0, s.me || len(s.cs) >= 2)
+	}
 	if !s.me {
 		house(c)
 	}
