@@ -117,16 +117,30 @@ func newMenu() *Menu {
 			rect(x+38, y+3, 18, 18, cWhite)
 		}},
 		{"Red Dog", newRedDog, rgb(206, 166, 104), func(x, y float64) {
-			ear, fur := rgb(140, 34, 22), rgb(204, 56, 36)
-			poly(ear, x-40, y-36, x-12, y-34, x-34, y+6)
-			poly(ear, x+40, y-36, x+12, y-34, x+34, y+6)
-			circle(x, y, 36, fur)
-			circle(x, y+16, 20, rgb(244, 208, 176))
-			rrect(x-5, y+20, 10, 16, 5, rgb(240, 110, 130))
-			circle(x, y+8, 7, rgb(30, 20, 20))
+			ear, fur, cream, ink := rgb(132, 30, 20), rgb(200, 52, 34), rgb(246, 214, 184), rgb(40, 22, 20)
+			y += 2
+			// collar
+			rrect(x-26, y+26, 52, 16, 8, rgb(40, 90, 200))
+			circle(x, y+41, 6, cGold)
+			// floppy ears
+			rrect(x-50, y-28, 24, 50, 12, ear)
+			rrect(x+26, y-28, 24, 50, 12, ear)
+			// head
+			circle(x, y-2, 35, fur)
+			circle(x+15, y-13, 12, rgb(226, 96, 66))
+			// muzzle
+			circle(x-10, y+13, 14, cream)
+			circle(x+10, y+13, 14, cream)
+			rrect(x-6, y+18, 12, 17, 6, rgb(236, 96, 120))
+			circle(x-10, y+13, 14, cream)
+			circle(x+10, y+13, 14, cream)
+			line(x, y+8, x, y+16, 2, ink)
+			rrect(x-8, y+1, 16, 11, 5.5, ink)
+			circle(x-3, y+4, 2, rgba(255, 255, 255, 150))
+			// eyes
 			for _, s := range []float64{-1, 1} {
-				circle(x+s*14, y-10, 7, cWhite)
-				circle(x+s*13, y-9, 3.5, rgb(30, 20, 20))
+				circle(x+s*14, y-12, 5, ink)
+				circle(x+s*14+1.5, y-13.5, 1.6, cWhite)
 			}
 		}},
 		{"Watattac", newWatattac, rgb(222, 112, 18), func(x, y float64) {
@@ -168,15 +182,9 @@ func newMenu() *Menu {
 			circle(x+30, y-12, 5, cWhite)
 		}},
 		{"Slots", newSlots, rgb(232, 172, 22), func(x, y float64) {
-			line(x+56, y+4, x+74, y-30, 6, rgb(120, 120, 130))
-			circle(x+74, y-32, 9, rgb(210, 30, 30))
-			rrect(x-58, y-46, 112, 94, 14, rgb(120, 12, 12))
-			rrect(x-54, y-42, 104, 86, 11, rgb(196, 28, 28))
-			rrect(x-46, y-24, 88, 46, 6, cWhite)
 			for i := -1; i <= 1; i++ {
-				symRaw(5, x-2+float64(i)*28, y-1, 34)
+				otxtRaw("7", x+float64(i)*52, y+2, 84, rgb(225, 25, 25), 0)
 			}
-			rrect(x-30, y+28, 56, 9, 4, rgb(255, 215, 60))
 		}},
 		{"Craps", newCraps, rgb(8, 86, 44), func(x, y float64) {
 			ring(x, y+60, 120, 3, rgba(255, 255, 255, 90))
