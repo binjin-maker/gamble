@@ -120,6 +120,13 @@ func (g *BJPlus) cBot(a *App, i int) {
 	a.after(1.0+rand.Float64()*1.3, func() {
 		t, soft := bjSoft(s.cs)
 		tgt := g.standing()
+		// everyone's cards are face up: a strong hand still waiting to act is a total to beat too,
+		// since its owner can simply stand on it
+		for k := g.oi + 1; k < 4; k++ {
+			if lt := bjTotal(g.s[(g.first+k)%4].cs); lt >= 17 && lt <= 21 {
+				tgt = max(tgt, lt)
+			}
+		}
 		floor := 0
 		if g.oi < 3 {
 			floor = 17 // others still to come: don't sit on a weak total
