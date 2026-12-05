@@ -22,8 +22,8 @@ var tables = []Table{
 		stack: 5000, blind: 100, luck: 0.10, house: "Neon",
 		games: []string{"Texas Hold'em", "Blackjack", "Blackjack+", "Hi-Lo", "Watattac", "Crazy 8s", "Roulette", "Slots", "Craps", "Keno"},
 		in:    [3]float32{0.36, 0.07, 0.44}, out: [3]float32{0.04, 0.02, 0.15}, base: rgb(10, 5, 38)},
-	{name: "VIP Room", blurb: "high rollers  ·  100K stacks  ·  1,000 minimum", lock: "Own the Pure Gold or Diamond skin to enter the VIP Room",
-		stack: 100000, blind: 2000, minBet: 1000, house: "Pure Gold",
+	{name: "VIP Room", blurb: "+15% luck  ·  high rollers, 100K stacks  ·  1,000 minimum", lock: "Own the Pure Gold or Diamond skin to enter the VIP Room",
+		stack: 100000, blind: 2000, minBet: 1000, luck: 0.15, house: "Pure Gold",
 		games: []string{"Texas Hold'em", "Five Card Draw", "Three Card Poker", "Blackjack+", "Watattac", "Baccarat"},
 		in:    [3]float32{0.30, 0.06, 0.09}, out: [3]float32{0.04, 0.02, 0.03}, base: rgb(10, 5, 8)},
 }
