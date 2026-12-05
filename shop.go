@@ -67,6 +67,9 @@ func (s *Shop) Frame(a *App) {
 			s.init = false
 		}
 	}
+	if a.button("Wipe Data", 1096, 92, 150, 36, true) {
+		a.confirm, a.quitAsk, a.wipeAsk = true, false, true
+	}
 	if a.blue > 0 {
 		txt("The shop only takes green buckaroos. Blue starting money stays at the tables.", 640, 678, 16, rgb(150, 205, 255), 0)
 	}

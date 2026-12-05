@@ -143,6 +143,16 @@ func (a *App) drawHelp() {
 }
 
 func (a *App) drawConfirm() {
+	if a.wipeAsk {
+		y := modalPanel("wipe", 250, "Wipe all data?", []string{"Buckaroos, skins, effects and upgrades all get erased.", "You start over with 500. This can't be undone."})
+		if a.button("Cancel", 420, y+170, 200, 58, true) {
+			a.confirm, a.wipeAsk = false, false
+		} else if a.button("Wipe", 660, y+170, 200, 58, true) {
+			a.confirm, a.wipeAsk = false, false
+			a.wipe()
+		}
+		return
+	}
 	title, key, leave := "Leave the table?", "leave", "Leave"
 	if a.quitAsk {
 		title, key, leave = "Quit Gamblr?", "quit", "Quit"
@@ -193,4 +203,17 @@ func (a *App) helpButton(title string) {
 		a.helpOpen = title
 		sfx("click")
 	}
+}
+
+// wipe resets the save to a brand-new player. Sound setting is kept.
+func (a *App) wipe() {
+	a.bal, a.blue, a.lastBal = 500, 500, 500
+	a.rsb, a.rsg, a.rret = 0, 0, 0
+	a.skin, a.fx, a.luckLv, a.grace = 0, 0, 0, 0
+	a.owned = map[int]bool{0: true}
+	a.ownedFx = map[int]bool{0: true, 1: true}
+	a.seen = map[string]bool{}
+	a.parts = nil
+	a.save()
+	a.say("Data wiped - fresh start")
 }

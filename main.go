@@ -52,6 +52,7 @@ type App struct {
 	helpOpen string
 	confirm  bool
 	quitAsk  bool
+	wipeAsk  bool
 	quit     bool
 	updT     float64
 	broke    brokeState
@@ -149,7 +150,7 @@ func (a *App) setScene(s Scene) {
 	// walking away ends the round: whatever came back so far is all you get
 	a.track()
 	a.settle()
-	a.helpOpen, a.confirm = "", false
+	a.helpOpen, a.confirm, a.wipeAsk = "", false, false
 	a.parts = nil
 	a.flies = nil
 	a.q = Queue{}
@@ -170,7 +171,7 @@ func (a *App) Update() error {
 		if a.scene.Idle() && !a.busy() {
 			return ebiten.Termination
 		}
-		a.confirm, a.quitAsk, a.helpOpen = true, true, ""
+		a.confirm, a.quitAsk, a.wipeAsk, a.helpOpen = true, true, false, ""
 	}
 	if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
 		a.clickLatch = true
@@ -184,7 +185,7 @@ func (a *App) Update() error {
 		} else if a.helpOpen != "" {
 			a.helpOpen = ""
 		} else if a.confirm {
-			a.confirm, a.quitAsk = false, false
+			a.confirm, a.quitAsk, a.wipeAsk = false, false, false
 		} else if a.scene != Scene(a.menu) && a.tryLeave() {
 			a.setScene(a.menu)
 		}
