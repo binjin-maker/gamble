@@ -76,9 +76,22 @@ func latestRef(cl *http.Client) string {
 	return "main"
 }
 
+// updAsset is the file in the repo that holds this platform's build ("" = no auto-update).
+func updAsset() string {
+	switch runtime.GOOS + "/" + runtime.GOARCH {
+	case "windows/amd64":
+		return "gamblr.ex_"
+	case "darwin/arm64":
+		return "gamblr-mac-arm64"
+	case "darwin/amd64":
+		return "gamblr-mac-intel"
+	}
+	return ""
+}
+
 // checkUpdate polls for a new build the whole time the game is open.
 func checkUpdate() {
-	if runtime.GOOS != "windows" {
+	if updAsset() == "" {
 		return
 	}
 	setUpd("Checking for updates...")
@@ -120,7 +133,7 @@ func checkOnce(last *string) bool {
 	}
 	setUpd("Downloading v" + remote + "...")
 	dl := &http.Client{Timeout: 10 * time.Minute}
-	resp, err = dl.Get(fmt.Sprintf("%sgamblr.ex_?t=%d", base, time.Now().Unix()))
+	resp, err = dl.Get(fmt.Sprintf("%s%s?t=%d", base, updAsset(), time.Now().Unix()))
 	if err != nil || resp.StatusCode != 200 {
 		setUpd("Update download failed - will retry")
 		return false
@@ -152,7 +165,12 @@ func checkOnce(last *string) bool {
 		}
 	}
 	f.Close()
-	if got < 1<<20 || len(head) < 2 || head[0] != 'M' || head[1] != 'Z' || (resp.ContentLength > 0 && got != resp.ContentLength) {
+	// sanity-check the file type: a Windows exe starts "MZ", a Mac binary 0xCF 0xFA
+	m0, m1 := byte('M'), byte('Z')
+	if runtime.GOOS == "darwin" {
+		m0, m1 = 0xCF, 0xFA
+	}
+	if got < 1<<20 || len(head) < 2 || head[0] != m0 || head[1] != m1 || (resp.ContentLength > 0 && got != resp.ContentLength) {
 		os.Remove(tmp)
 		setUpd("Update download failed - will retry")
 		return false
@@ -173,6 +191,7 @@ func applyUpdate() {
 	if err != nil || tmp == "" {
 		return
 	}
+	os.Chmod(tmp, 0o755)
 	os.Remove(exe + ".old")
 	if os.Rename(exe, exe+".old") != nil {
 		setUpd("Update failed")

@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"io"
 	"math/rand"
+	"net"
 	"os"
+	"path/filepath"
 	"runtime"
 	"sync"
 	"time"
@@ -54,9 +56,21 @@ func discordRead(r io.Reader) error {
 	return err
 }
 
-func discordConnect() *os.File {
+// discordDial opens Discord's local IPC: a named pipe on Windows, a socket file on a Mac.
+func discordDial(i int) (io.ReadWriteCloser, error) {
+	if runtime.GOOS == "windows" {
+		return os.OpenFile(fmt.Sprintf(`\\.\pipe\discord-ipc-%d`, i), os.O_RDWR, 0)
+	}
+	dir := os.Getenv("TMPDIR")
+	if dir == "" {
+		dir = "/tmp"
+	}
+	return net.DialTimeout("unix", filepath.Join(dir, fmt.Sprintf("discord-ipc-%d", i)), 2*time.Second)
+}
+
+func discordConnect() io.ReadWriteCloser {
 	for i := 0; i < 10; i++ {
-		f, err := os.OpenFile(fmt.Sprintf(`\\.\pipe\discord-ipc-%d`, i), os.O_RDWR, 0)
+		f, err := discordDial(i)
 		if err != nil {
 			continue
 		}
@@ -69,11 +83,11 @@ func discordConnect() *os.File {
 }
 
 func discordLoop() {
-	if runtime.GOOS != "windows" {
+	if runtime.GOOS != "windows" && runtime.GOOS != "darwin" {
 		return
 	}
 	start := time.Now().Unix()
-	var f *os.File
+	var f io.ReadWriteCloser
 	lastD, lastS := "", ""
 	for {
 		if f == nil {

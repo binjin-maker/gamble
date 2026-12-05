@@ -1,3 +1,5 @@
+//go:build windows || darwin
+
 package main
 
 import "github.com/hajimehoshi/ebiten/v2/audio"
