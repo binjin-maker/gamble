@@ -19,6 +19,9 @@ var effects = []Effect{
 	{"Galaxy", 25000}, {"Pure Gold Sparkles", 50000}, {"Diamond Dust", 150000},
 }
 
+// fxLuck: luck (percent) from the equipped move effect, same order as effects.
+var fxLuck = []int{0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 6, 8, 10}
+
 type part struct {
 	x, y, vx, vy float64
 	life, max    float64

@@ -244,7 +244,7 @@ func (a *App) Draw(screen *ebiten.Image) {
 	if !a.tableOpen(curTable) {
 		curTable = 0
 	}
-	luckChance = float64(luckLevels[a.luckLv].pct+skinLuck[a.skin])/100 + tbl().luck
+	luckChance = float64(luckLevels[a.luckLv].pct+skinLuck[a.skin]+fxLuck[a.fx])/100 + tbl().luck
 	a.runQueue()
 	feltBG()
 	tableDecor()
@@ -360,7 +360,7 @@ func (a *App) bar(title string, showHome bool) bool {
 	return false
 }
 
-// luckPct is your total luck right now: upgrade + equipped deck + room.
+// luckPct is your total luck right now: upgrade + equipped deck + move effect + room.
 func luckPct() int { return int(luckChance*100 + 0.5) }
 
 func (a *App) barRaw(title string, showHome, hv, hs bool) {

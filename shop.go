@@ -125,6 +125,9 @@ func (s *Shop) Frame(a *App) {
 			s.px[i], s.py[i] = cx, cy
 		}
 		chip(cx, cy, 17, 25, false)
+		if fxLuck[i] > 0 {
+			txt(fmt.Sprintf("+%d%% luck", fxLuck[i]), x+fw-10, y+17, 15, cGold, 1)
+		}
 		if r := a.shopBuy(x, y, fw, a.ownedFx[i], eq, e.price); r > 0 {
 			a.ownedFx[i] = true
 			a.fx = i
