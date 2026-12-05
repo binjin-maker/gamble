@@ -1,83 +1,199 @@
 package main
 
-import "fmt"
+import (
+	"fmt"
+	"math"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/vector"
+)
 
 type menuItem struct {
 	name string
 	mk   func(a *App) Scene
-	icon func(x, y float64)
+	bg   col
+	icon func(x, y float64) // x,y = centre of the art area
 }
 
 type Menu struct{ items []menuItem }
 
 func (m *Menu) Idle() bool { return true }
 
-func mc(id int, x, y, rot float64) { drawCard(id, x, y, 0.5, rot, 1, 1) }
+const (
+	tileW, tileH = 190.0, 164.0
+)
+
+func mc(id int, x, y, rot float64)      { drawCard(id, x, y, 0.5, rot, 1, 1) }
+func mcs(id int, x, y, sc, rot float64) { drawCard(id, x, y, sc, rot, 1, 1) }
+
+// tile-local helpers: art may spill past the tile, it gets trimmed to the rounded outline afterwards
+func tileFill(c col, x0, y0, x1, y1 float64) { rect(x0, y0, x1-x0, y1-y0, c) }
+
+func person(x, y float64, c col) {
+	circle(x, y, 8, c)
+	rrect(x-10, y+9, 20, 18, 8, c)
+}
 
 func newMenu() *Menu {
+	gold := cGold
 	return &Menu{items: []menuItem{
-		{"Texas Hold'em", newHoldem, func(x, y float64) { mc(51, x-18, y, -0.14); mc(50, x+18, y, 0.14) }},
-		{"Blackjack", newBJ, func(x, y float64) { mc(51, x-20, y, 0); mc(35, x+20, y, 0) }},
-		{"Blackjack+", newBJPlus, func(x, y float64) {
-			mc(51, x-34, y, 0)
-			mc(35, x+6, y, 0)
-			otxtRaw("+", x+62, y-4, 44, cGold, 0)
+		{"Texas Hold'em", newHoldem, rgb(16, 36, 84), func(x, y float64) {
+			rrect(x-84, y+4, 168, 70, 34, rgb(96, 58, 24))
+			rrect(x-78, y+10, 156, 60, 28, rgb(20, 112, 52))
+			mc(51, x-17, y-8, -0.14)
+			mc(50, x+17, y-8, 0.14)
+			chipRaw(x-62, y+32, 12, 5, false)
+			chipRaw(x-50, y+38, 12, 100, false)
+			chipRaw(x+60, y+34, 12, 25, false)
 		}},
-		{"Video Poker", newVP, func(x, y float64) {
+		{"Blackjack", newBJ, rgb(118, 14, 22), func(x, y float64) {
+			mc(51, x-46, y+2, -0.14)
+			mc(35, x-16, y, 0.06)
+			otxtRaw("21", x+50, y+4, 50, gold, 0)
+		}},
+		{"Blackjack+", newBJPlus, rgb(72, 30, 124), func(x, y float64) {
+			otxtRaw("21", x-40, y-12, 46, gold, 0)
+			otxtRaw("+", x+6, y-16, 40, cWhite, 0)
+			for i, c := range []col{rgb(255, 120, 120), rgb(120, 200, 255), rgb(255, 215, 80), rgb(140, 230, 150)} {
+				person(x-48+float64(i)*32, y+26, c)
+			}
+			mc(51, x+62, y-12, 0.18)
+		}},
+		{"Video Poker", newVP, rgb(18, 58, 140), func(x, y float64) {
+			rrect(x-82, y-50, 164, 100, 12, rgb(210, 170, 40))
+			rrect(x-76, y-44, 152, 66, 8, rgb(8, 12, 34))
 			for i, c := range []int{47, 48, 49, 50, 51} {
-				mc(c, x+float64(i-2)*30, y, 0)
+				mcs(c, x+float64(i-2)*28, y-11, 0.3, 0)
+			}
+			for i := 0; i < 5; i++ {
+				c := rgb(230, 60, 40)
+				if i == 1 || i == 3 {
+					c = rgb(255, 225, 60)
+				}
+				rrect(x-70+float64(i)*28, y+28, 24, 14, 4, c)
 			}
 		}},
-		{"Three Card Poker", newTCP, func(x, y float64) { mc(10, x-34, y, -0.2); mc(23, x, y-4, 0); mc(36, x+34, y, 0.2) }},
-		{"Five Card Draw", newDraw5, func(x, y float64) {
-			for i, c := range []int{12, 25, 38, 11, 24} {
-				mc(c, x+float64(i-2)*26, y+float64((i-2)*(i-2))*2, float64(i-2)*0.1)
+		{"Three Card Poker", newTCP, rgb(10, 108, 110), func(x, y float64) {
+			otxtRaw("3", x-58, y+2, 66, gold, 0)
+			mc(10, x-6, y+4, -0.22)
+			mc(23, x+26, y-2, 0)
+			mc(36, x+58, y+4, 0.22)
+		}},
+		{"Five Card Draw", newDraw5, rgb(104, 62, 28), func(x, y float64) {
+			for i := 0; i < 6; i++ {
+				line(x-95, y-52+float64(i)*22, x+95, y-48+float64(i)*22, 1.5, rgba(60, 30, 10, 120))
+			}
+			for i, c := range []int{51, 38, 25, 11, 37} {
+				d := float64(i - 2)
+				mc(c, x+d*27, y+d*d*3.5+2, d*0.17)
 			}
 		}},
-		{"Baccarat", newBac, func(x, y float64) { mc(20, x-44, y, 0); mc(52, x+44, y, 0); otxtRaw("9", x, y, 34, cGold, 0) }},
-		{"Casino War", newWar, func(x, y float64) { mc(37, x-44, y, 0); mc(11, x+44, y, 0); otxtRaw("VS", x, y, 26, cWhite, 0) }},
-		{"Hi-Lo", newHiLo, func(x, y float64) {
+		{"Baccarat", newBac, rgb(96, 18, 50), func(x, y float64) {
+			for i, o := range []struct {
+				l string
+				c col
+			}{{"P", rgb(30, 100, 210)}, {"B", rgb(205, 35, 35)}} {
+				cx := x - 46 + float64(i)*92
+				circle(cx, y+2, 36, cWhite)
+				circle(cx, y+2, 32, o.c)
+				otxtRaw(o.l, cx, y+2, 40, cWhite, 0)
+			}
+			rrect(x-22, y-11, 44, 26, 13, rgb(30, 150, 70))
+			txt("TIE", x, y+2, 15, cWhite, 0)
+		}},
+		{"Casino War", newWar, rgb(52, 56, 68), func(x, y float64) {
+			mc(37, x-40, y+2, 0.3)
+			mc(11, x+40, y+2, -0.3)
+			star(x, y, 34, rgb(255, 120, 20))
+			star(x, y, 24, gold)
+			star(x, y, 12, cWhite)
+		}},
+		{"Hi-Lo", newHiLo, rgb(24, 120, 62), func(x, y float64) {
+			tileFill(rgb(150, 32, 32), x-120, y, x+120, y+140)
 			mc(31, x, y, 0)
-			poly(cGold, x+48, y-6, x+78, y-6, x+63, y-30)
-			poly(rgb(255, 120, 120), x-48, y+6, x-78, y+6, x-63, y+30)
+			poly(cWhite, x-72, y-18, x-22, y-18, x-47, y-48)
+			rect(x-56, y-19, 18, 18, cWhite)
+			poly(cWhite, x+22, y+20, x+72, y+20, x+47, y+50)
+			rect(x+38, y+3, 18, 18, cWhite)
 		}},
-		{"Red Dog", newRedDog, func(x, y float64) { mc(3, x-58, y, 0); mc(52, x, y, 0); mc(48, x+58, y, 0) }},
-		{"Watattac", newWatattac, func(x, y float64) {
-			mc(52, x-50, y, -0.12)
-			mc(20, x, y-4, 0)
-			mc(52, x+50, y, 0.12)
-			otxtRaw("20", x, y+22, 30, cGold, 0)
+		{"Red Dog", newRedDog, rgb(206, 166, 104), func(x, y float64) {
+			ear, fur := rgb(140, 34, 22), rgb(204, 56, 36)
+			poly(ear, x-40, y-36, x-12, y-34, x-34, y+6)
+			poly(ear, x+40, y-36, x+12, y-34, x+34, y+6)
+			circle(x, y, 36, fur)
+			circle(x, y+16, 20, rgb(244, 208, 176))
+			rrect(x-5, y+20, 10, 16, 5, rgb(240, 110, 130))
+			circle(x, y+8, 7, rgb(30, 20, 20))
+			for _, s := range []float64{-1, 1} {
+				circle(x+s*14, y-10, 7, cWhite)
+				circle(x+s*13, y-9, 3.5, rgb(30, 20, 20))
+			}
 		}},
-		{"Crazy 8s", newCrazy8, func(x, y float64) { mc(32, x-36, y, -0.16); mc(45, x, y-5, 0); mc(19, x+36, y, 0.16) }},
-		{"Roulette", newRoulette, func(x, y float64) {
-			circle(x, y, 40, rgb(92, 52, 20))
-			for i := 0; i < 12; i++ {
+		{"Watattac", newWatattac, rgb(222, 112, 18), func(x, y float64) {
+			for i, r := range []float64{50, 39, 28} {
+				c := col(cWhite)
+				if i%2 == 1 {
+					c = rgb(200, 30, 30)
+				}
+				circle(x, y+2, r, c)
+			}
+			circle(x, y+2, 28, rgb(200, 30, 30))
+			otxtRaw("20", x, y+2, 32, cWhite, 0)
+			mcs(52, x-66, y+14, 0.34, -0.3)
+			mcs(52, x+66, y+14, 0.34, 0.3)
+		}},
+		{"Crazy 8s", newCrazy8, rgb(30, 30, 30), func(x, y float64) {
+			cs := []col{rgb(214, 40, 40), rgb(244, 190, 20), rgb(40, 160, 70), rgb(40, 100, 210)}
+			for i := 0; i < 8; i++ {
+				wedge(x, y, 0.1, 190, float64(i)*math.Pi/4, float64(i+1)*math.Pi/4, cs[i%4])
+			}
+			circle(x, y, 44, rgba(0, 0, 0, 90))
+			otxtRaw("8", x, y, 78, cWhite, 0)
+		}},
+		{"Roulette", newRoulette, rgb(20, 22, 28), func(x, y float64) {
+			circle(x, y+2, 54, rgb(200, 160, 60))
+			circle(x, y+2, 50, rgb(92, 52, 20))
+			for i := 0; i < 18; i++ {
 				c := rgb(190, 20, 20)
 				if i%2 == 1 {
 					c = rgb(22, 22, 22)
 				}
 				if i == 0 {
-					c = rgb(20, 140, 50)
+					c = rgb(20, 150, 60)
 				}
-				wedge(x, y, 14, 34, float64(i)*0.5236, float64(i+1)*0.5236, c)
+				wedge(x, y+2, 18, 44, float64(i)*math.Pi/9, float64(i+1)*math.Pi/9, c)
 			}
-			circle(x, y, 14, rgb(210, 180, 90))
-			circle(x+24, y-10, 4.5, cWhite)
+			circle(x, y+2, 18, rgb(210, 180, 90))
+			circle(x, y+2, 6, rgb(120, 80, 30))
+			circle(x+30, y-12, 5, cWhite)
 		}},
-		{"Slots", newSlots, func(x, y float64) {
-			rrect(x-66, y-30, 132, 60, 8, cWhite)
-			rrectS(x-66, y-30, 132, 60, 8, 3, cGold)
+		{"Slots", newSlots, rgb(232, 172, 22), func(x, y float64) {
+			line(x+56, y+4, x+74, y-30, 6, rgb(120, 120, 130))
+			circle(x+74, y-32, 9, rgb(210, 30, 30))
+			rrect(x-58, y-46, 112, 94, 14, rgb(120, 12, 12))
+			rrect(x-54, y-42, 104, 86, 11, rgb(196, 28, 28))
+			rrect(x-46, y-24, 88, 46, 6, cWhite)
 			for i := -1; i <= 1; i++ {
-				drawSym(5, x+float64(i)*42, y, 54)
+				symRaw(5, x-2+float64(i)*28, y-1, 34)
 			}
+			rrect(x-30, y+28, 56, 9, 4, rgb(255, 215, 60))
 		}},
-		{"Craps", newCraps, func(x, y float64) { die(x-26, y+4, 46, 5, -0.2); die(x+28, y-4, 46, 2, 0.25) }},
-		{"Keno", newKeno, func(x, y float64) {
-			for i, n := range []string{"7", "21", "64"} {
-				cx := x + float64(i-1)*46
-				circle(cx, y, 21, []col{rgb(205, 20, 20), rgb(30, 90, 200), cGold}[i])
-				circle(cx, y, 14, cWhite)
-				txt(n, cx, y, 16, cBlack, 0)
+		{"Craps", newCraps, rgb(8, 86, 44), func(x, y float64) {
+			ring(x, y+60, 120, 3, rgba(255, 255, 255, 90))
+			ring(x, y+60, 100, 2, rgba(255, 255, 255, 60))
+			dieRaw(x-32, y+8, 58, 5, -0.25)
+			dieRaw(x+34, y-6, 58, 3, 0.3)
+		}},
+		{"Keno", newKeno, rgb(40, 30, 112), func(x, y float64) {
+			lit := map[int]bool{1: true, 5: true, 8: true, 12: true, 15: true, 19: true}
+			for i := 0; i < 21; i++ {
+				cx, cy := x-72+float64(i%7)*24, y-26+float64(i/7)*26
+				if lit[i] {
+					circle(cx, cy, 10, gold)
+					circle(cx, cy, 6, cWhite)
+				} else {
+					circle(cx, cy, 9, rgba(255, 255, 255, 50))
+				}
 			}
 		}},
 	}}
@@ -92,27 +208,36 @@ func (m *Menu) Frame(a *App) {
 		return
 	}
 	for i, it := range m.items {
-		const tw = 190.0
 		x, y := 46+float64(i%6)*200, 122+float64(i/6)*178
 		if rem := len(m.items) % 6; rem != 0 && i >= len(m.items)-rem {
 			x += float64(6-rem) * 200 / 2
 		}
-		hov := a.hot(x, y, tw, 164)
+		hov := a.hot(x, y, tileW, tileH)
 		if hov {
 			y -= 4
 		}
-		sprite(fmt.Sprint("tile|", i, hov, curSkin), x-4, y-4, tw+8, 178, func() {
-			x, y := 4.0, 4.0
-			rrect(x, y+6, tw, 164, 16, rgba(0, 0, 0, 80))
-			rrect(x, y, tw, 164, 16, rgb(12, 74, 30))
+		sprite("tileshadow", x-4, y-4, tileW+8, tileH+14, func() { rrect(4, 10, tileW, tileH, 16, rgba(0, 0, 0, 90)) })
+		sprite(fmt.Sprint("tile|", i, hov, curSkin), x-4, y-4, tileW+8, tileH+8, func() {
+			rrect(4, 4, tileW, tileH, 16, it.bg)
+			it.icon(4+tileW/2, 4+60)
+			rect(4, 4+118, tileW, tileH-118, rgba(0, 0, 0, 110))
 			if hov {
-				rrect(x, y, tw, 164, 16, rgb(20, 100, 42))
-				rrectS(x, y, tw, 164, 16, 3.5, cGold)
-			} else {
-				rrectS(x, y, tw, 164, 16, 2, rgba(255, 215, 80, 110))
+				rect(4, 4, tileW, tileH, rgba(255, 255, 255, 26))
 			}
-			it.icon(x+tw/2, y+62)
-			otxtRaw(it.name, x+tw/2, y+136, 19, cWhite, 0)
+			// trim anything that spilled past the rounded tile
+			op := pathOp(cWhite)
+			op.Blend = ebiten.BlendDestinationIn
+			vector.FillPath(scr, rrPath(4, 4, tileW, tileH, 16), nil, op)
+			eraseRect(-20, -20, 24, tileH+60)
+			eraseRect(4+tileW, -20, 40, tileH+60)
+			eraseRect(-20, -20, tileW+60, 24)
+			eraseRect(-20, 4+tileH, tileW+60, 40)
+			if hov {
+				rrectS(4, 4, tileW, tileH, 16, 3.5, cGold)
+			} else {
+				rrectS(4, 4, tileW, tileH, 16, 2, rgba(255, 255, 255, 70))
+			}
+			otxtRaw(it.name, 4+tileW/2, 4+141, 19, cWhite, 0)
 		})
 		if hov && a.click {
 			sfx("click")

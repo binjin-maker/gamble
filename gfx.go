@@ -1068,3 +1068,11 @@ func seatPileR(x, y, w float64, amt int64, r float64) {
 		}
 	}
 }
+
+// eraseRect wipes a rectangle of the current target back to transparent.
+func eraseRect(x, y, w, h float64) {
+	op := &ebiten.DrawImageOptions{Blend: ebiten.BlendClear}
+	op.GeoM.Scale(float64(L(w))/3, float64(L(h))/3)
+	op.GeoM.Translate(float64(X(x)), float64(Y(y)))
+	scr.DrawImage(whitePx, op)
+}
