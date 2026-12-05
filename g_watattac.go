@@ -23,7 +23,9 @@ type wtSeat struct {
 	say    string
 	sayT   float64
 	won    int64
-	big    map[*vcard]bool // your aces set to -11 (otherwise -1)
+	neg    map[*vcard]bool // your cards set to subtract
+	big    map[*vcard]bool // your aces counting 11 (otherwise 1)
+	manual bool            // set once you touch a toggle this hand
 }
 
 type Watattac struct {
@@ -68,24 +70,37 @@ func wtVal(c Card) int {
 	return r + 2
 }
 
-// wtTotal adds the middle card and picks -1 or -11 for each ace, whichever lands closest to 20.
+// wtSolve finds the total closest to 20 and how each card was counted to get there:
+// the middle card always adds, every hand card can add or subtract, aces are 1 or 11.
+func wtSolve(cs []Card, mid Card) (int, []int) {
+	best := 1 << 20
+	vals := make([]int, len(cs))
+	bestV := make([]int, len(cs))
+	var rec func(k, t int)
+	rec = func(k, t int) {
+		if k == len(cs) {
+			if iabs(t-20) < iabs(best-20) {
+				best = t
+				copy(bestV, vals)
+			}
+			return
+		}
+		opts := []int{wtVal(cs[k]), -wtVal(cs[k])}
+		if rankOf(cs[k]) == 12 {
+			opts = []int{1, -1, 11, -11}
+		}
+		for _, v := range opts {
+			vals[k] = v
+			rec(k+1, t+v)
+		}
+	}
+	rec(0, wtVal(mid))
+	return best, bestV
+}
+
 func wtTotal(cs []Card, mid Card) int {
-	t, aces := wtVal(mid), 0
-	for _, c := range cs {
-		if rankOf(c) == 12 {
-			aces++
-		} else {
-			t += wtVal(c)
-		}
-	}
-	best := 0
-	for j := 0; j <= aces; j++ {
-		v := t - 11*j - (aces - j)
-		if j == 0 || iabs(v-20) < iabs(best-20) {
-			best = v
-		}
-	}
-	return best
+	t, _ := wtSolve(cs, mid)
+	return t
 }
 
 func iabs(v int) int {
@@ -95,7 +110,22 @@ func iabs(v int) int {
 	return v
 }
 
-// total is auto-picked for bots; yours follows the -1 / -11 toggles on your aces.
+// cardVal is what one of your cards currently counts for, following its toggles.
+func (s *wtSeat) cardVal(c *vcard) int {
+	v := wtVal(c.c)
+	if rankOf(c.c) == 12 {
+		v = 1
+		if s.big[c] {
+			v = 11
+		}
+	}
+	if s.neg[c] {
+		return -v
+	}
+	return v
+}
+
+// total is auto-picked for bots; yours follows the toggles on your cards.
 func (g *Watattac) total(i int) int {
 	s := g.s[i]
 	if !s.me {
@@ -103,16 +133,33 @@ func (g *Watattac) total(i int) int {
 	}
 	t := wtVal(g.mid.c)
 	for _, c := range s.cs {
-		switch {
-		case rankOf(c.c) != 12:
-			t += wtVal(c.c)
-		case s.big[c]:
-			t -= 11
-		default:
-			t--
-		}
+		t += s.cardVal(c)
 	}
 	return t
+}
+
+// preset points the toggles of the given cards at whatever lands closest to 20,
+// leaving your other cards the way you set them.
+func (g *Watattac) preset(cards []*vcard) {
+	s := g.s[0]
+	bestD := 1 << 20
+	var bestN, bestB []bool
+	n := len(cards)
+	for m := 0; m < 1<<(2*n); m++ {
+		for k, c := range cards {
+			s.neg[c], s.big[c] = m>>(2*k)&1 == 1, m>>(2*k+1)&1 == 1
+		}
+		if d := iabs(g.total(0) - 20); d < bestD {
+			bestD = d
+			bestN, bestB = nil, nil
+			for _, c := range cards {
+				bestN, bestB = append(bestN, s.neg[c]), append(bestB, s.big[c])
+			}
+		}
+	}
+	for k, c := range cards {
+		s.neg[c], s.big[c] = bestN[k], bestB[k] && rankOf(c.c) == 12
+	}
 }
 
 func (g *Watattac) speak(a *App, i int, s string) {
@@ -129,9 +176,14 @@ func (g *Watattac) give(i int) {
 		house(c)
 	}
 	s.cs = append(s.cs, c)
-	if s.me && rankOf(c.c) == 12 && g.mid != nil {
-		t := g.total(0) + 1
-		s.big[c] = iabs(t-11-20) < iabs(t-1-20)
+	if s.me && g.mid != nil {
+		// until you touch a toggle the whole hand is kept on its best setting;
+		// after that only the new card is preset and your choices are left alone
+		if s.manual {
+			g.preset([]*vcard{c})
+		} else {
+			g.preset(s.cs)
+		}
 	}
 }
 
@@ -163,8 +215,8 @@ func (g *Watattac) deal(a *App) {
 	g.first = (g.first + 1) % 3
 	g.waiting = true
 	for i, s := range g.s {
-		s.cs, s.stayed, s.folded, s.say, s.won, s.in, s.big = nil, false, false, "", 0, 0, map[*vcard]bool{}
-		s.raised = false
+		s.cs, s.stayed, s.folded, s.say, s.won, s.in, s.big, s.neg = nil, false, false, "", 0, 0, map[*vcard]bool{}, map[*vcard]bool{}
+		s.raised, s.manual = false, false
 		// bots only rebuy between hands, and only when they can't cover the ante
 		if !s.me && s.stack < g.ante {
 			buy := max(500, g.ante*8) - s.stack
@@ -186,14 +238,7 @@ func (g *Watattac) deal(a *App) {
 		for c = g.deck.draw(); rankOf(c) > 8; c = g.deck.draw() {
 		}
 		g.mid = house(newV(c, 640, 290, true))
-		me := g.s[0]
-		for _, c := range me.cs {
-			if rankOf(c.c) == 12 {
-				me.big[c] = false
-				t := g.total(0) + 1
-				me.big[c] = iabs(t-11-20) < iabs(t-1-20)
-			}
-		}
+		g.preset(g.s[0].cs)
 	})
 	a.after(0.7, func() {
 		g.waiting = false
@@ -517,13 +562,23 @@ func (g *Watattac) Frame(a *App) {
 	for i, s := range g.s {
 		sc, gap, cy := 0.62, 30.0, s.y-62
 		if s.me {
-			sc, gap, cy = 0.82, 66, s.y-74
+			sc, gap, cy = 0.82, 96, s.y-74
+		}
+		if !s.me && len(s.cs) > 0 && s.cs[0].up {
+			gap = 46
 		}
 		rowLayout(s.cs, s.x, cy, gap)
+		var botVals []int
+		if !s.me && !s.folded && g.mid != nil && len(s.cs) >= 2 && s.cs[0].f > 0.9 {
+			_, botVals = wtSolve(cardsOf(s.cs), g.mid.c)
+		}
 		for k, c := range s.cs {
 			c.sc = sc
 			c.draw(a)
 			if !s.me {
+				if botVals != nil {
+					pill(fmt.Sprintf("%+d", botVals[k]), c.x+4, c.y+34, 14, rgba(0, 0, 0, 220), cGold)
+				}
 				continue
 			}
 			if g.phase == 1 && len(s.cs) > 2 {
@@ -533,22 +588,37 @@ func (g *Watattac) Frame(a *App) {
 				}
 				txt(lbl, c.tx, cy-73, 13, rgba(255, 255, 255, 150), 0)
 			}
-			if rankOf(c.c) == 12 && g.mid != nil && c.f > 0.9 {
-				for j, l := range []string{"-1", "-11"} {
+			if g.mid == nil || c.f < 0.9 {
+				continue
+			}
+			live := g.phase == 1 && !s.folded
+			tog := func(y float64, l0, l1 string, cur bool) (bool, bool) {
+				picked, val := false, cur
+				for j, l := range []string{l0, l1} {
 					bx := c.x - 37 + float64(j)*37
-					on := s.big[c] == (j == 1)
-					bg, fg := rgba(0, 0, 0, 200), col(cWhite)
-					if on {
-						bg, fg = cGold, cBlack
-					}
-					sprite(fmt.Sprint("acetog|", l, on), bx, c.y+26, 37, 28, func() {
-						rrect(1, 1, 35, 26, 7, bg)
-						txt(l, 18.5, 14, 16, fg, 0)
+					on := cur == (j == 1)
+					sprite(fmt.Sprint("wttog|", l, on), bx, y, 37, 27, func() {
+						bg, fg := rgba(0, 0, 0, 200), col(cWhite)
+						if on {
+							bg, fg = cGold, cBlack
+						}
+						rrect(1, 1, 35, 25, 7, bg)
+						txt(l, 18.5, 13.5, 17, fg, 0)
 					})
-					if g.phase == 1 && !s.folded && a.click && a.hot(bx, c.y+26, 37, 28) {
-						s.big[c] = j == 1
-						sfx("click")
+					if live && a.click && a.hot(bx, y, 37, 27) {
+						picked, val = true, j == 1
 					}
+				}
+				return picked, val
+			}
+			if ok, v := tog(c.y+30, "+", "-", s.neg[c]); ok {
+				s.neg[c], s.manual = v, true
+				sfx("click")
+			}
+			if rankOf(c.c) == 12 {
+				if ok, v := tog(c.y+2, "1", "11", s.big[c]); ok {
+					s.big[c], s.manual = v, true
+					sfx("click")
 				}
 			}
 		}
@@ -569,7 +639,7 @@ func (g *Watattac) Frame(a *App) {
 		if shown && g.mid != nil && len(s.cs) >= 2 {
 			t := g.total(i)
 			if s.me {
-				tx := s.x - float64(len(s.cs)-1)*33 - 78
+				tx := s.x - float64(len(s.cs)-1)*48 - 86
 				otxt(fmt.Sprint(t), tx, cy, 44, cWhite, 0)
 				sub := fmt.Sprintf("%d away", iabs(t-20))
 				if t == 20 {
@@ -593,8 +663,11 @@ func (g *Watattac) Frame(a *App) {
 		}
 		if tag != "" {
 			tx, ty := s.x, cy+6
+			if !s.me && len(s.cs) > 0 && s.cs[0].up {
+				ty = s.y + 94
+			}
 			if s.me {
-				tx, ty = s.x+float64(len(s.cs)-1)*33+100, cy
+				tx, ty = s.x+float64(len(s.cs)-1)*48+104, cy
 			}
 			pill(tag, tx, ty, 18, tagC, cWhite)
 		}
@@ -613,7 +686,7 @@ func (g *Watattac) Frame(a *App) {
 			}
 		}
 	}
-	banner(g.msg, 420, 28, g.msgC)
+	banner(g.msg, 150, 28, g.msgC)
 	idle := g.phase == 0 && !a.busy()
 	g.bet.hide = g.phase != 0
 	g.bet.ui(a, idle)

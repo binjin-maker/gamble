@@ -128,17 +128,19 @@ func TestWatattac(t *testing.T) {
 	cases := []struct {
 		hand []Card
 		mid  string
-		want int
+		want int // distance from 20
 	}{
-		{cs("Kc", "5d"), "5h", 20},
-		{cs("Kc", "Qd", "Ac"), "5h", 24},
-		{cs("Kc", "Qd", "Ac"), "Th", 19},
-		{cs("Kc", "Qd", "Ac", "Ad"), "Th", 18},
-		{cs("9c", "9d", "Ac"), "3h", 20},
-		{cs("2c", "3d"), "4h", 9},
+		{cs("Kc", "5d"), "5h", 0},
+		{cs("9c", "9d", "Ac"), "3h", 0},
+		{cs("2c", "3d"), "4h", 11},
+		{cs("Kc", "Qd"), "Th", 10},
+		{cs("7c", "4d", "Qh"), "2h", 3},
+		{cs("Kc", "Qd", "Ac"), "9h", 0},
+		{cs("Ac", "Ad"), "8h", 0},
+		{cs("5c", "5d", "5h", "5s"), "Th", 0},
 	}
 	for i, c := range cases {
-		if got := wtTotal(c.hand, h(c.mid)[0]); got != c.want {
+		if got := iabs(wtTotal(c.hand, h(c.mid)[0]) - 20); got != c.want {
 			t.Fatalf("case %d: got %d want %d", i, got, c.want)
 		}
 	}
@@ -175,6 +177,9 @@ func TestWatattac(t *testing.T) {
 			if g.phase == 1 && g.turn == 0 && !g.waiting && !a.busy() {
 				me := g.s[0]
 				for _, c := range me.cs {
+					if rand.Intn(4) == 0 {
+						me.neg[c] = !me.neg[c]
+					}
 					if rankOf(c.c) == 12 && rand.Intn(3) == 0 {
 						me.big[c] = !me.big[c]
 					}
