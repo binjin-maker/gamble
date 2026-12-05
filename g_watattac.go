@@ -147,11 +147,7 @@ func (g *Watattac) put(a *App, i int, amt int64, delay float64) {
 		a.bal -= amt
 		fx, fy = 900, 500
 	} else {
-		if s.stack < amt {
-			top := 500 * (1 + (amt-s.stack)/500)
-			s.stack += top
-			g.rebuys += top
-		}
+		amt = min(amt, s.stack)
 		s.stack -= amt
 	}
 	s.in += amt
@@ -169,8 +165,12 @@ func (g *Watattac) deal(a *App) {
 	for i, s := range g.s {
 		s.cs, s.stayed, s.folded, s.say, s.won, s.in, s.big = nil, false, false, "", 0, 0, map[*vcard]bool{}
 		s.raised = false
+		// bots only rebuy between hands, and only when they can't cover the ante
 		if !s.me && s.stack < g.ante {
-			g.speak(a, i, pick("Reloading.", "Buying back in.", "Hold on, more chips."))
+			buy := max(500, g.ante*8) - s.stack
+			s.stack += buy
+			g.rebuys += buy
+			g.speak(a, i, pick("Reloading. ", "Buying back in. ", "More chips. ")+fmtN(s.stack)+".")
 		}
 		g.put(a, i, g.ante, float64(i)*0.12)
 	}
@@ -273,19 +273,26 @@ func (g *Watattac) raise(a *App, i int, by int64) {
 	g.next(a, 0.5)
 }
 
-// maxRaise keeps raises to what you can still cover, so nobody gets priced out by chips alone.
+func (g *Watattac) chips(a *App, i int) int64 {
+	if g.s[i].me {
+		return a.bal
+	}
+	return g.s[i].stack
+}
+
+// maxRaise is table stakes: a raise can never be more than the shortest live stack
+// can still cover, so nobody bets chips they don't have and nobody gets priced out.
 func (g *Watattac) maxRaise(a *App, i int) int64 {
 	if g.raises >= wtMaxRaises {
 		return 0
 	}
-	if g.s[0].folded {
-		return g.ante * 5
+	room := g.ante * 5
+	for j, s := range g.s {
+		if !s.folded {
+			room = min(room, g.chips(a, j)-g.owe(j))
+		}
 	}
-	room := a.bal - g.owe(0)
-	if i != 0 {
-		room = a.bal - (g.cur - g.s[0].in)
-	}
-	return max(0, min(room, g.ante*5))
+	return max(0, room)
 }
 
 // winProb estimates seat i's chance of being closest, reading what's on the table:

@@ -146,14 +146,23 @@ func TestWatattac(t *testing.T) {
 	g := newWatattac(a).(*Watattac)
 	folds, raises, splits := 0, 0, 0
 	for hand := 0; hand < 3000; hand++ {
-		g.bet.amt = []int64{1, 5, 10, 25}[rand.Intn(4)]
+		g.bet.amt = []int64{1, 5, 10, 25, 500, 2000}[rand.Intn(6)]
 		if a.bal < g.bet.amt {
-			a.bal = 500
+			a.bal = g.bet.amt * int64(1+rand.Intn(12))
 		}
 		g.voided, g.rebuys = 0, 0
 		before := a.bal + g.s[1].stack + g.s[2].stack
 		g.deal(a)
+		dealRebuys := g.rebuys
 		for it := 0; g.phase != 0; it++ {
+			if g.rebuys != dealRebuys {
+				t.Fatalf("hand %d: a bot rebought mid-hand", hand)
+			}
+			for j := 1; j < 3; j++ {
+				if !g.s[j].folded && g.owe(j) > g.s[j].stack {
+					t.Fatalf("hand %d: %s owes %d with %d", hand, g.s[j].name, g.owe(j), g.s[j].stack)
+				}
+			}
 			if it > 20000 {
 				t.Fatalf("hand %d stalled phase %d turn %d", hand, g.phase, g.turn)
 			}
