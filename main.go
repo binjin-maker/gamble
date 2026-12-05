@@ -345,7 +345,7 @@ func (a *App) bar(title string, showHome bool) bool {
 	a.title = title
 	hv := showHome && a.hot(18, 14, 64, 60)
 	hs := a.hot(1198, 14, 64, 60)
-	spriteAbs(fmt.Sprint("bar|", title, showHome, hv, hs, a.sound, a.bal, a.blue), 0, 0, 1280, 84, func() { a.barRaw(title, showHome, hv, hs) })
+	spriteAbs(fmt.Sprint("bar|", title, showHome, hv, hs, a.sound, a.bal, a.blue, luckPct()), 0, 0, 1280, 84, func() { a.barRaw(title, showHome, hv, hs) })
 	if hs && a.click {
 		a.sound = !a.sound
 		sfx("click")
@@ -360,7 +360,25 @@ func (a *App) bar(title string, showHome bool) bool {
 	return false
 }
 
+// luckPct is your total luck right now: upgrade + equipped deck + room.
+func luckPct() int { return int(luckChance*100 + 0.5) }
+
 func (a *App) barRaw(title string, showHome, hv, hs bool) {
+	// total luck, just right of the title (or of the Shop button in the lobby)
+	lx := 196.0
+	if title != "" {
+		lx = 100 + txtW(title, 32) + 30
+		if _, ok := helpText[title]; ok {
+			lx += 44
+		}
+	}
+	leaf := rgb(60, 200, 90)
+	line(lx+13, 48, lx+17, 60, 2.5, rgb(30, 140, 60))
+	for _, p := range [][2]float64{{-6, -6}, {6, -6}, {-6, 6}, {6, 6}} {
+		circle(lx+13+p[0], 42+p[1], 7, leaf)
+	}
+	circle(lx+13, 42, 3, rgb(150, 240, 160))
+	otxtRaw(fmt.Sprintf("+%d%% luck", luckPct()), lx+32, 45, 22, rgb(150, 240, 160), -1)
 	c := rgb(14, 14, 14)
 	if hv {
 		c = rgb(60, 60, 60)
