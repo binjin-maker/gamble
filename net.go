@@ -62,6 +62,7 @@ type nSeat struct {
 	Say   string `json:"y,omitempty"`
 	Tag   string `json:"g,omitempty"`
 	D     bool   `json:"d,omitempty"`
+	W     bool   `json:"w,omitempty"` // wears the crown
 }
 
 type nAct struct {
@@ -121,6 +122,7 @@ type nHost struct {
 	mk             func() hostGame
 	playing, dirty bool
 	hands, dealer  int
+	crown          *nPlayer // royalty: last sole winner
 	lastPub, lastL float64
 }
 
@@ -255,6 +257,10 @@ type netGameDef struct {
 var netGames = []netGameDef{
 	{"Texas Hold'em", []int64{10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 50000}, "Big blind", 5,
 		func(st int64) hostGame { return &nhe{bb: st} }},
+	{"Blackjack+ Competitive", []int64{10, 25, 50, 100, 250, 500, 1000, 5000, 10000, 50000}, "Ante", 5,
+		func(st int64) hostGame { return &nbj{ante: st} }},
+	{"Blackjack+ Royalty", []int64{10, 25, 50, 100, 250, 500, 1000, 5000, 10000, 50000}, "Ante", 5,
+		func(st int64) hostGame { return &nbj{ante: st, royal: true} }},
 }
 
 var netFees = []int64{0, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 50000, 100000}
@@ -767,6 +773,12 @@ func (s *Net) frameTable(a *App) {
 				circle(18, 18, 17, rgb(205, 20, 20))
 				circle(18, 18, 12, cWhite)
 				txt("D", 18, 18, 18, cBlack, 0)
+			})
+		}
+		if st.W {
+			sprite("crown", x-w/2-30, y+42, 44, 30, func() {
+				poly(rgb(150, 100, 0), 2, 28, 2, 8, 12, 18, 22, 2, 32, 18, 42, 8, 42, 28)
+				poly(cGold, 4, 26, 4, 12, 13, 21, 22, 6, 31, 21, 40, 12, 40, 26)
 			})
 		}
 		bx, by := x+(640-x)*0.3, y+(300-y)*0.3-30
