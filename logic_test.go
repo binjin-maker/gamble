@@ -529,3 +529,37 @@ func TestLuck(t *testing.T) {
 		t.Fatal("luck did not help")
 	}
 }
+
+func TestWallet(t *testing.T) {
+	cases := []struct{ had, sb, st, ret, want int64 }{
+		{500, 100, 100, 200, 150}, // blue stake doubles: stake back + half the 100 profit stays blue
+		{500, 100, 100, 0, 0},     // lost
+		{500, 100, 100, 100, 100}, // push
+		{200, 100, 100, 200, 100}, // under 250 blue: all profit goes green
+		{500, 50, 100, 300, 100},  // half blue stake, profit 200 -> blue's share 100 -> 50 stays blue
+		{500, 100, 100, 50, 50},   // half back (surrender)
+		{500, 0, 100, 400, 0},     // all-green stake never makes blue
+	}
+	for i, c := range cases {
+		if got := blueBack(c.had, c.sb, c.st, c.ret); got != c.want {
+			t.Fatalf("case %d: got %d want %d", i, got, c.want)
+		}
+	}
+	// a full round through the frame accounting
+	a := newTestApp()
+	a.blue, a.lastBal = 500, 500
+	a.scene = newSlots(a)
+	g := a.scene.(*Slots)
+	g.spinning = true
+	a.bal -= 100
+	a.account()
+	if a.blue != 400 || a.green() != 0 {
+		t.Fatalf("after bet: blue %d green %d", a.blue, a.green())
+	}
+	a.bal += 300
+	g.spinning = false
+	a.account()
+	if a.blue != 600 || a.green() != 100 || a.bal != 700 {
+		t.Fatalf("after win: blue %d green %d bal %d", a.blue, a.green(), a.bal)
+	}
+}

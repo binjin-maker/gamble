@@ -43,7 +43,7 @@ func (a *App) shopBuy(x, y float64, own, eq bool, price int64) int {
 			return 1
 		}
 	default:
-		if a.button("Buy  "+fmtN(price), x+shopW/2-100, y+196, 200, 44, a.bal >= price) {
+		if a.button("Buy  "+fmtN(price), x+shopW/2-100, y+196, 200, 44, a.green() >= price) {
 			a.bal -= price
 			sfx("bigwin")
 			return 2
@@ -66,6 +66,9 @@ func (s *Shop) Frame(a *App) {
 			a.parts = nil
 			s.init = false
 		}
+	}
+	if a.blue > 0 {
+		txt("The shop only takes green buckaroos. Blue starting money stays at the tables.", 640, 678, 16, rgb(150, 205, 255), 0)
 	}
 	if s.tab == 2 {
 		s.upgrades(a)
@@ -140,7 +143,7 @@ func upgradeTile(a *App, x float64, key, name string, lv, maxLv int, now, next s
 		pill("Maxed out", x+w/2, y+h-52, 22, cGold, cBlack)
 		return false
 	}
-	if a.button("Upgrade  "+fmtN(price), x+w/2-140, y+h-80, 280, 56, a.bal >= price) {
+	if a.button("Upgrade  "+fmtN(price), x+w/2-140, y+h-80, 280, 56, a.green() >= price) {
 		a.bal -= price
 		sfx("bigwin")
 		return true

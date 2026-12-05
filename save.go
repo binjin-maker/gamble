@@ -15,6 +15,7 @@ type saveData struct {
 	Fx      int      `json:"fx"`
 	OwnedFx []int    `json:"owned_fx"`
 	Luck    int      `json:"luck"`
+	Blue    int64    `json:"starting"`
 	Grace   int      `json:"grace"`
 }
 
@@ -28,6 +29,9 @@ func savePath() string {
 
 func (a *App) load() {
 	b, err := os.ReadFile(savePath())
+	if err != nil {
+		a.blue = a.bal // brand-new player: the first 500 is starting money
+	}
 	if err == nil {
 		var s saveData
 		if json.Unmarshal(b, &s) == nil {
@@ -51,15 +55,16 @@ func (a *App) load() {
 			if a.ownedFx[s.Fx] {
 				a.fx = s.Fx
 			}
+			a.blue = max(0, min(s.Blue, a.bal))
 			a.luckLv = max(0, min(s.Luck, len(luckLevels)-1))
 			a.grace = max(0, min(s.Grace, len(graceLevels)-1))
 		}
 	}
-	a.savedB, a.savedS = a.bal, a.sound
+	a.savedB, a.savedS, a.savedBl = a.bal, a.sound, a.blue
 }
 
 func (a *App) save() {
-	a.savedB, a.savedS = a.bal, a.sound
+	a.savedB, a.savedS, a.savedBl = a.bal, a.sound, a.blue
 	if a.hook != nil {
 		return
 	}
@@ -77,6 +82,6 @@ func (a *App) save() {
 	for k := range a.ownedFx {
 		ofx = append(ofx, k)
 	}
-	b, _ := json.Marshal(saveData{a.bal, a.sound, seen, a.skin, owned, a.fx, ofx, a.luckLv, a.grace})
+	b, _ := json.Marshal(saveData{a.bal, a.sound, seen, a.skin, owned, a.fx, ofx, a.luckLv, a.blue, a.grace})
 	os.WriteFile(p, b, 0o644)
 }

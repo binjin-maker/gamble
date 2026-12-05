@@ -57,6 +57,11 @@ type App struct {
 	broke    brokeState
 	luckLv   int
 	grace    int
+	blue     int64 // starting money inside bal
+	lastBal  int64
+	rsb, rsg int64 // this round's stake: blue part, green part
+	rret     int64 // returned so far this round
+	savedBl  int64
 	title    string
 	skin     int
 	owned    map[int]bool
@@ -141,6 +146,9 @@ func (a *App) potTo(x0, y0, x1, y1 float64, amt int64, mine bool) {
 }
 
 func (a *App) setScene(s Scene) {
+	// walking away ends the round: whatever came back so far is all you get
+	a.track()
+	a.settle()
 	a.helpOpen, a.confirm = "", false
 	a.parts = nil
 	a.flies = nil
@@ -189,6 +197,7 @@ func (a *App) Update() error {
 		if strings.HasSuffix(a.typed, "2323") {
 			a.typed = ""
 			a.bal += 10000
+			a.lastBal += 10000
 			a.say("Dev code: +10,000 buckaroos")
 			sfx("win")
 		}
@@ -255,7 +264,7 @@ func (a *App) Draw(screen *ebiten.Image) {
 		if a.broke.line == nil {
 			a.broke.next(a.refill())
 		}
-		h := 210 + float64(len(a.broke.line))*30
+		h := 236 + float64(len(a.broke.line))*30
 		y := (H - h) / 2
 		rect(-2000, -2000, 6000, 6000, rgba(0, 0, 0, 150))
 		spriteAbs(fmt.Sprint("broke|", a.broke.line), 334, y-6, 612, h+12, func() {
@@ -265,9 +274,11 @@ func (a *App) Draw(screen *ebiten.Image) {
 			for i, l := range a.broke.line {
 				txt(l, 640, y+116+float64(i)*30, 22, cWhite, 0)
 			}
+			txt("It's starting money (blue): play with it, but the shop won't take it.", 640, y+h-104, 15, rgb(150, 205, 255), 0)
 		})
 		if a.button(a.broke.btn, 520, y+h-84, 240, 58, true) {
 			a.bal = a.refill()
+			a.blue, a.lastBal = a.bal, a.bal
 			a.broke.line = nil
 			sfx("chip")
 		}
@@ -291,6 +302,7 @@ func (a *App) Draw(screen *ebiten.Image) {
 			a.updT = 0
 		}
 	}
+	a.account()
 	what := "In the lobby"
 	switch sc := a.scene.(type) {
 	case *Menu:
@@ -303,7 +315,7 @@ func (a *App) Draw(screen *ebiten.Image) {
 		}
 	}
 	setPresence(what, fmtN(a.bal)+" buckaroos")
-	if a.bal != a.savedB || a.sound != a.savedS {
+	if a.bal != a.savedB || a.sound != a.savedS || a.blue != a.savedBl {
 		a.save()
 	}
 	if a.off != nil {
@@ -325,7 +337,7 @@ func (a *App) bar(title string, showHome bool) bool {
 	a.title = title
 	hv := showHome && a.hot(18, 14, 64, 60)
 	hs := a.hot(1198, 14, 64, 60)
-	spriteAbs(fmt.Sprint("bar|", title, showHome, hv, hs, a.sound, a.bal), 0, 0, 1280, 84, func() { a.barRaw(title, showHome, hv, hs) })
+	spriteAbs(fmt.Sprint("bar|", title, showHome, hv, hs, a.sound, a.bal, a.blue), 0, 0, 1280, 84, func() { a.barRaw(title, showHome, hv, hs) })
 	if hs && a.click {
 		a.sound = !a.sound
 		sfx("click")
@@ -368,16 +380,25 @@ func (a *App) barRaw(title string, showHome, hv, hs bool) {
 	if title != "" {
 		otxtRaw(title, 100, 44, 32, cWhite, -1)
 	}
-	bs := fmtN(a.bal)
+	bs := fmtN(a.green())
 	bw := txtW(bs, 34)
 	otxtRaw(bs, 1178, 44, 34, cGold, 1)
 	chipRaw(1178-bw-28, 44, 18, 25, false)
+	// the little blue counter: starting money
+	bl := fmtN(a.blue)
+	bx := 1178 - bw - 28 - 34
+	otxtRaw(bl, bx, 46, 26, rgb(120, 195, 255), 1)
+	blw := txtW(bl, 26)
+	circle(bx-blw-20, 46, 13, rgb(20, 70, 170))
+	circle(bx-blw-20, 46, 11, rgb(60, 140, 240))
+	circle(bx-blw-20, 46, 6, rgb(190, 225, 255))
 }
 
 func main() {
 	initGfx()
 	a := &App{bal: 500, sound: true, last: time.Now(), seen: map[string]bool{}, owned: map[int]bool{0: true}, ownedFx: map[int]bool{0: true, 1: true}}
 	a.load()
+	a.lastBal = a.bal
 	soundOn = func() bool { return a.sound }
 	curSkin = a.skin
 	a.menu = newMenu()
