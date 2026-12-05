@@ -54,6 +54,7 @@ type App struct {
 	quit     bool
 	updT     float64
 	broke    brokeState
+	title    string
 	skin     int
 	owned    map[int]bool
 	fx       int
@@ -285,6 +286,18 @@ func (a *App) Draw(screen *ebiten.Image) {
 			a.updT = 0
 		}
 	}
+	what := "In the lobby"
+	switch sc := a.scene.(type) {
+	case *Menu:
+	case *Shop:
+		what = "Browsing the shop"
+	default:
+		_ = sc
+		if a.title != "" {
+			what = "Playing " + a.title
+		}
+	}
+	setPresence(what, fmtN(a.bal)+" buckaroos")
 	if a.bal != a.savedB || a.sound != a.savedS {
 		a.save()
 	}
@@ -304,6 +317,7 @@ func (a *App) topBarMenu() { a.bar("", false) }
 func (a *App) topBar(title string) bool { return a.bar(title, true) }
 
 func (a *App) bar(title string, showHome bool) bool {
+	a.title = title
 	hv := showHome && a.hot(18, 14, 64, 60)
 	hs := a.hot(1198, 14, 64, 60)
 	spriteAbs(fmt.Sprint("bar|", title, showHome, hv, hs, a.sound, a.bal), 0, 0, 1280, 84, func() { a.barRaw(title, showHome, hv, hs) })
@@ -365,6 +379,7 @@ func main() {
 	a.scene = a.menu
 	cleanupOld()
 	go checkUpdate()
+	go discordLoop()
 	ebiten.SetWindowSize(1280, 720)
 	ebiten.SetWindowTitle("Gamblr")
 	ebiten.SetWindowClosingHandled(true)
