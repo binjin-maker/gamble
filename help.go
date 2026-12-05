@@ -210,6 +210,7 @@ func (a *App) wipe() {
 	a.bal, a.blue, a.lastBal = 500, 500, 500
 	a.rsb, a.rsg, a.rret = 0, 0, 0
 	a.skin, a.fx, a.luckLv, a.grace = 0, 0, 0, 0
+	curSkin = 0
 	a.owned = map[int]bool{0: true}
 	a.ownedFx = map[int]bool{0: true, 1: true}
 	a.seen = map[string]bool{}
