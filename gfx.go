@@ -530,7 +530,19 @@ var iceClock float64
 
 // ---- chips ----
 
-var chipDenoms = []int64{1, 5, 25, 100, 500}
+var chipDenoms = []int64{1, 5, 25, 100, 500, 1000, 5000, 10000, 100000}
+
+// the tray: nine chips in a row along the bottom left
+const trayR = 21.5
+
+func trayPos(i int) (float64, float64) { return 44 + float64(i)*47, 664 }
+
+func chipLabel(d int64) string {
+	if d >= 1000 {
+		return fmt.Sprint(d/1000, "K")
+	}
+	return fmt.Sprint(d)
+}
 
 func chipCol(d int64) col {
 	switch {
@@ -550,10 +562,150 @@ func chipCol(d int64) col {
 
 func chip(x, y, r float64, d int64, label bool) {
 	sprite(fmt.Sprint("chip|", r, d, label), x-r-1, y-r-1, 2*r+2, 2.2*r+2, func() { chipRaw(r+1, r+1, r, d, label) })
+	if d >= 100000 {
+		chipTwinkle(x, y, r)
+	}
+}
+
+// chipTwinkle is the 100K chip's shimmer.
+func chipTwinkle(x, y, r float64) {
+	st := spriteImg("pstar", 32, 32, func() {
+		poly(cWhite, 16, 0, 19, 13, 32, 16, 19, 19, 16, 32, 13, 19, 0, 16, 13, 13)
+	})
+	for i := 0; i < 3; i++ {
+		tw := math.Sin(iceClock*2.6 + float64(i)*2.1 + x*0.02)
+		if tw <= 0 {
+			continue
+		}
+		tw = tw * tw
+		an := float64(i)*2.3 + 0.6
+		o := &ebiten.DrawImageOptions{Filter: ebiten.FilterLinear, Blend: ebiten.BlendLighter}
+		o.GeoM.Translate(-sprPad-16*S, -sprPad-16*S)
+		f := r / 36 * (0.5 + 0.6*tw)
+		o.GeoM.Scale(f, f)
+		o.GeoM.Rotate(iceClock * 0.8)
+		o.GeoM.Translate(float64(X(x+math.Cos(an)*r*0.62)), float64(Y(y+math.Sin(an)*r*0.62)))
+		o.ColorScale.ScaleAlpha(float32(tw))
+		scr.DrawImage(st, o)
+	}
 }
 
 func chipRaw(x, y, r float64, d int64, label bool) {
-	chipDraw(x, y, r, d, label, chipCol(d), cWhite, rgb(20, 20, 20))
+	switch {
+	case d >= 100000:
+		chip100K(x, y, r, label)
+	case d >= 10000:
+		chip10K(x, y, r, label)
+	case d >= 5000:
+		chip5K(x, y, r, label)
+	case d >= 1000:
+		chip1K(x, y, r, label)
+	default:
+		chipDraw(x, y, r, d, label, chipCol(d), cWhite, rgb(20, 20, 20))
+	}
+}
+
+func chipText(s string, x, y, r float64, ink col) {
+	sz := r * 0.56
+	if len(s) > 2 {
+		sz = r * 0.44
+	}
+	if len(s) > 3 {
+		sz = r * 0.38
+	}
+	txt(s, x, y, sz, ink, 0)
+}
+
+func rimMarks(x, y, r float64, n int, r0, r1, w float64, c col, off float64) {
+	for i := 0; i < n; i++ {
+		a := off + float64(i)*2*math.Pi/float64(n)
+		line(x+r*r0*math.Cos(a), y+r*r0*math.Sin(a), x+r*r1*math.Cos(a), y+r*r1*math.Sin(a), r*w, c)
+	}
+}
+
+func rimGems(x, y, r float64, n int, at, size float64, c col, off float64) {
+	for i := 0; i < n; i++ {
+		a := off + float64(i)*2*math.Pi/float64(n)
+		cx, cy := x+r*at*math.Cos(a), y+r*at*math.Sin(a)
+		ux, uy := math.Cos(a)*r*size, math.Sin(a)*r*size
+		vx, vy := -math.Sin(a)*r*size*0.6, math.Cos(a)*r*size*0.6
+		poly(c, cx+ux, cy+uy, cx+vx, cy+vy, cx-ux, cy-uy, cx-vx, cy-vy)
+	}
+}
+
+// 1K: gold with a doubled rim pattern.
+func chip1K(x, y, r float64, label bool) {
+	g := rgb(236, 178, 0)
+	circle(x, y+r*0.1, r, rgba(0, 0, 0, 90))
+	circle(x, y, r, g)
+	rimMarks(x, y, r, 8, 0.74, 0.97, 0.24, cWhite, 0)
+	rimMarks(x, y, r, 8, 0.8, 0.92, 0.1, rgb(120, 80, 0), math.Pi/8)
+	ring(x, y, r*0.98, r*0.05, rgba(0, 0, 0, 120))
+	circle(x, y, r*0.66, cWhite)
+	ring(x, y, r*0.6, r*0.07, g)
+	ring(x, y, r*0.5, r*0.03, g)
+	if label {
+		chipText("1K", x, y, r, rgb(90, 60, 0))
+	}
+}
+
+// 5K: magenta with diamond inlays and a gold edge.
+func chip5K(x, y, r float64, label bool) {
+	m := rgb(205, 30, 115)
+	gold := rgb(255, 205, 60)
+	circle(x, y+r*0.1, r, rgba(0, 0, 0, 90))
+	circle(x, y, r, gold)
+	circle(x, y, r*0.93, m)
+	rimGems(x, y, r, 8, 0.8, 0.14, cWhite, 0)
+	rimMarks(x, y, r, 8, 0.74, 0.86, 0.06, gold, math.Pi/8)
+	circle(x, y, r*0.66, gold)
+	circle(x, y, r*0.61, cWhite)
+	ring(x, y, r*0.52, r*0.04, m)
+	if label {
+		chipText("5K", x, y, r, rgb(120, 10, 60))
+	}
+}
+
+// 10K: black and gold with gem studs.
+func chip10K(x, y, r float64, label bool) {
+	gold, blk := rgb(255, 200, 50), rgb(16, 16, 20)
+	circle(x, y+r*0.1, r, rgba(0, 0, 0, 100))
+	circle(x, y, r, gold)
+	circle(x, y, r*0.92, blk)
+	rimMarks(x, y, r, 16, 0.72, 0.88, 0.07, gold, 0)
+	rimGems(x, y, r, 4, 0.8, 0.13, rgb(120, 230, 255), math.Pi/4)
+	circle(x, y, r*0.68, gold)
+	circle(x, y, r*0.63, blk)
+	ring(x, y, r*0.55, r*0.03, gold)
+	ring(x, y, r*0.48, r*0.02, rgba(255, 200, 50, 160))
+	if label {
+		chipText("10K", x, y, r, gold)
+	}
+}
+
+// 100K: the showpiece. Rainbow jewelled rim, platinum band, crowned centre.
+func chip100K(x, y, r float64, label bool) {
+	gold := rgb(255, 210, 70)
+	circle(x, y+r*0.1, r, rgba(0, 0, 0, 110))
+	circle(x, y, r, gold)
+	const n = 24
+	for i := 0; i < n; i++ {
+		a0, a1 := float64(i)*2*math.Pi/n, float64(i+1)*2*math.Pi/n
+		wedge(x, y, r*0.7, r*0.94, a0, a1, hsv(float64(i)/n))
+	}
+	rimGems(x, y, r, 12, 0.82, 0.1, cWhite, math.Pi/12)
+	ring(x, y, r*0.94, r*0.04, gold)
+	circle(x, y, r*0.72, gold)
+	circle(x, y, r*0.67, rgb(238, 242, 250))
+	rimMarks(x, y, r, 24, 0.58, 0.66, 0.03, rgb(170, 180, 200), 0)
+	circle(x, y, r*0.56, gold)
+	circle(x, y, r*0.52, rgb(18, 22, 60))
+	ring(x, y, r*0.45, r*0.02, rgba(255, 210, 70, 180))
+	star(x, y-r*0.3, r*0.11, gold)
+	star(x, y+r*0.31, r*0.08, rgb(150, 230, 255))
+	if label {
+		chipText("100K", x, y, r, gold)
+	}
 }
 
 // chipGrey is the "can't afford it" look.
@@ -574,10 +726,13 @@ func chipDraw(x, y, r float64, d int64, label bool, c, light, ink col) {
 	circle(x, y, r*0.66, light)
 	ring(x, y, r*0.6, r*0.07, c)
 	if label {
-		s := fmt.Sprint(d)
+		s := chipLabel(d)
 		sz := r * 0.62
 		if len(s) > 2 {
 			sz = r * 0.5
+		}
+		if len(s) > 3 {
+			sz = r * 0.4
 		}
 		txt(s, x, y, sz, ink, 0)
 	}
@@ -588,7 +743,7 @@ func chipStack(x, y, r float64, amt int64) {
 	if amt <= 0 {
 		return
 	}
-	ds := []int64{1000, 500, 100, 25, 5, 1}
+	ds := []int64{100000, 10000, 5000, 1000, 500, 100, 25, 5, 1}
 	var chips []int64
 	rem := amt
 	for _, d := range ds {
@@ -832,7 +987,7 @@ func pill(s string, x, y, size float64, bg, fg color.Color) {
 
 func chipScaled(x, y, r float64, d int64) {
 	const br = 29.0
-	im := spriteImg(fmt.Sprint("chip|", br, d, true), 2*br+2, 2.2*br+2, func() { chipRaw(br+1, br+1, br, d, true) })
+	im := spriteImg(fmt.Sprint("chipfly|", br, d), 2*br+2, 2.2*br+2, func() { chipRaw(br+1, br+1, br, d, true) })
 	k := r / br
 	op := &ebiten.DrawImageOptions{Filter: ebiten.FilterLinear}
 	op.GeoM.Translate(-sprPad-(br+1)*S, -sprPad-(br+1)*S)
@@ -848,7 +1003,7 @@ type pileCol struct {
 
 func pileCols(amt int64) []pileCol {
 	var cols []pileCol
-	for _, d := range []int64{500, 100, 25, 5, 1} {
+	for _, d := range []int64{100000, 10000, 5000, 1000, 500, 100, 25, 5, 1} {
 		if n := int(amt / d); n > 0 {
 			cols = append(cols, pileCol{d, n})
 			amt -= int64(n) * d

@@ -29,6 +29,11 @@ func newMenu() *Menu {
 			}
 		}},
 		{"Three Card Poker", newTCP, func(x, y float64) { mc(10, x-34, y, -0.2); mc(23, x, y-4, 0); mc(36, x+34, y, 0.2) }},
+		{"Five Card Draw", newDraw5, func(x, y float64) {
+			for i, c := range []int{12, 25, 38, 11, 24} {
+				mc(c, x+float64(i-2)*26, y+float64((i-2)*(i-2))*2, float64(i-2)*0.1)
+			}
+		}},
 		{"Baccarat", newBac, func(x, y float64) { mc(20, x-44, y, 0); mc(52, x+44, y, 0); otxtRaw("9", x, y, 34, cGold, 0) }},
 		{"Casino War", newWar, func(x, y float64) { mc(37, x-44, y, 0); mc(11, x+44, y, 0); otxtRaw("VS", x, y, 26, cWhite, 0) }},
 		{"Hi-Lo", newHiLo, func(x, y float64) {
@@ -87,10 +92,10 @@ func (m *Menu) Frame(a *App) {
 		return
 	}
 	for i, it := range m.items {
-		const tw = 230.0
-		x, y := 43+float64(i%5)*241, 122+float64(i/5)*178
-		if rem := len(m.items) % 5; rem != 0 && i >= len(m.items)-rem {
-			x += float64(5-rem) * 241 / 2
+		const tw = 190.0
+		x, y := 46+float64(i%6)*200, 122+float64(i/6)*178
+		if rem := len(m.items) % 6; rem != 0 && i >= len(m.items)-rem {
+			x += float64(6-rem) * 200 / 2
 		}
 		hov := a.hot(x, y, tw, 164)
 		if hov {
@@ -107,7 +112,7 @@ func (m *Menu) Frame(a *App) {
 				rrectS(x, y, tw, 164, 16, 2, rgba(255, 215, 80, 110))
 			}
 			it.icon(x+tw/2, y+62)
-			otxtRaw(it.name, x+tw/2, y+136, 22, cWhite, 0)
+			otxtRaw(it.name, x+tw/2, y+136, 19, cWhite, 0)
 		})
 		if hov && a.click {
 			sfx("click")

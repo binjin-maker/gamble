@@ -196,7 +196,7 @@ func TestWatattac(t *testing.T) {
 				case r < 3 && g.maxRaise(a, 0) >= g.ante:
 					g.raise(a, 0, g.ante)
 					raises++
-				case r < 6 && len(me.cs) < 5:
+				case r < 6 && g.canPull(a, 0):
 					g.pull(a, 0)
 				default:
 					g.stay(a, 0)
@@ -279,4 +279,183 @@ func TestCrazy8(t *testing.T) {
 		}
 	}
 	t.Logf("you won %d of 1500, blocked hands %d", wins, stuck)
+}
+
+func newTestApp() *App {
+	return &App{bal: 500, hook: func(*App) {}, seen: map[string]bool{}, owned: map[int]bool{0: true}, ownedFx: map[int]bool{0: true}}
+}
+
+func seatChips(a *App, ss []*pSeat) int64 {
+	t := a.bal
+	for _, s := range ss[1:] {
+		t += s.stack
+	}
+	return t
+}
+
+func TestTCPTable(t *testing.T) {
+	a := newTestApp()
+	g := newTCP(a).(*TCP)
+	wins := 0
+	for hand := 0; hand < 3000; hand++ {
+		g.nb = 1 + rand.Intn(6)
+		g.seats = fitSeats(g.seats, g.nb, 0, 0)
+		g.bet.amt = []int64{1, 5, 25, 500}[rand.Intn(4)]
+		g.pp = rand.Intn(2) == 0
+		if a.bal < g.bet.amt*3 {
+			a.bal = g.bet.amt * 10
+		}
+		g.voided, g.rebuys = 0, 0
+		before := seatChips(a, g.seats)
+		g.tDeal(a)
+		for it := 0; g.phase != 0; it++ {
+			if it > 20000 {
+				t.Fatalf("hand %d stalled turn %d", hand, g.turn)
+			}
+			a.now += 0.05
+			a.runQueue()
+			a.flies = nil
+			for _, s := range g.seats[1:] {
+				if s.stack < 0 {
+					t.Fatalf("hand %d: %s negative", hand, s.name)
+				}
+			}
+			if g.phase == 1 && g.turn == 0 && !g.twait && !a.busy() {
+				g.tAct(a, 0, rand.Intn(3) != 0)
+			}
+		}
+		if g.seats[0].won > 0 {
+			wins++
+		}
+		ppNet := g.ppNet // side bet against the house, outside the table's chips
+		after := seatChips(a, g.seats)
+		if after != before+g.rebuys-g.voided+ppNet {
+			t.Fatalf("hand %d (%d bots): chips %d -> %d (rebuys %d voided %d pp %d)", hand, g.nb, before, after, g.rebuys, g.voided, ppNet)
+		}
+	}
+	t.Logf("you won %d of 3000", wins)
+}
+
+func TestDraw5(t *testing.T) {
+	a := newTestApp()
+	g := newDraw5(a).(*Draw5)
+	wins, shows := 0, 0
+	for hand := 0; hand < 3000; hand++ {
+		g.nb = 1 + rand.Intn(5)
+		g.seats = fitSeats(g.seats, g.nb, 0, 0)
+		g.bet.amt = []int64{1, 5, 25, 500}[rand.Intn(4)]
+		if a.bal < g.bet.amt*8 {
+			a.bal = g.bet.amt * int64(8+rand.Intn(20))
+		}
+		g.voided, g.rebuys = 0, 0
+		before := seatChips(a, g.seats)
+		g.deal(a)
+		for it := 0; g.phase != 0; it++ {
+			if it > 40000 {
+				t.Fatalf("hand %d stalled stage %d turn %d", hand, g.stage, g.turn)
+			}
+			a.now += 0.05
+			a.runQueue()
+			a.flies = nil
+			if a.bal < 0 {
+				t.Fatalf("hand %d: you went negative", hand)
+			}
+			for _, s := range g.seats[1:] {
+				if s.stack < 0 {
+					t.Fatalf("hand %d: %s negative", hand, s.name)
+				}
+			}
+			if g.phase == 1 && g.turn == 0 && !g.wait && !a.busy() {
+				me := g.seats[0]
+				if len(me.cs) != 5 {
+					t.Fatalf("hand %d: you hold %d cards", hand, len(me.cs))
+				}
+				if g.stage == 1 {
+					for _, c := range me.cs[:rand.Intn(4)] {
+						g.swap[c] = true
+					}
+					g.swapMine(a)
+				} else {
+					g.act(a, 0, []int{0, 1, 1, 1, 2, 2}[rand.Intn(6)])
+				}
+			}
+		}
+		live := 0
+		for _, s := range g.seats {
+			if len(s.cs) != 5 {
+				t.Fatalf("hand %d: %s holds %d cards", hand, s.name, len(s.cs))
+			}
+			if !s.folded {
+				live++
+			}
+		}
+		if live > 1 {
+			shows++
+		}
+		if g.seats[0].won > 0 {
+			wins++
+		}
+		if after := seatChips(a, g.seats); after != before+g.rebuys-g.voided {
+			t.Fatalf("hand %d (%d bots): chips %d -> %d (rebuys %d voided %d)", hand, g.nb, before, after, g.rebuys, g.voided)
+		}
+	}
+	t.Logf("you won %d of 3000, showdowns %d", wins, shows)
+}
+
+func TestBJPlusComp(t *testing.T) {
+	a := newTestApp()
+	g := newBJPlus(a).(*BJPlus)
+	g.mode = 2
+	wins, refunds := 0, 0
+	for hand := 0; hand < 3000; hand++ {
+		g.bet.amt = []int64{1, 5, 25, 500}[rand.Intn(4)]
+		if a.bal < g.bet.amt*2 {
+			a.bal = g.bet.amt * 10
+		}
+		g.voided, g.rebuys = 0, 0
+		tot := func() int64 { return a.bal + g.s[0].stack + g.s[1].stack + g.s[3].stack }
+		before := tot()
+		g.cDeal(a)
+		for it := 0; g.phase != 0; it++ {
+			if it > 20000 {
+				t.Fatalf("hand %d stalled turn %d oi %d", hand, g.turn, g.oi)
+			}
+			a.now += 0.05
+			a.runQueue()
+			a.flies = nil
+			if g.turn == bpMe && !a.busy() {
+				s := g.s[bpMe]
+				switch r := rand.Intn(5); {
+				case r == 0 && len(s.cs) == 2 && a.bal >= s.bet:
+					a.bal -= s.bet
+					g.pot += s.bet
+					s.bet *= 2
+					s.cs = append(s.cs, g.card(true))
+					a.after(0.7, func() { g.next(a) })
+				case bjTotal(s.cs) < 15+rand.Intn(4):
+					s.cs = append(s.cs, g.card(true))
+					if bjTotal(s.cs) >= 21 {
+						a.after(0.6, func() { g.next(a) })
+					}
+				default:
+					g.next(a)
+				}
+			}
+		}
+		for i, s := range g.s {
+			if !s.me && s.stack < 0 {
+				t.Fatalf("hand %d: seat %d negative", hand, i)
+			}
+		}
+		if g.s[bpMe].result > 0 {
+			wins++
+		}
+		if g.msg == "Everyone busted - bets returned" {
+			refunds++
+		}
+		if after := tot(); after != before+g.rebuys-g.voided {
+			t.Fatalf("hand %d: chips %d -> %d (rebuys %d voided %d)", hand, before, after, g.rebuys, g.voided)
+		}
+	}
+	t.Logf("you won %d of 3000, all-bust refunds %d", wins, refunds)
 }

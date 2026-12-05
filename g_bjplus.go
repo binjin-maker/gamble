@@ -31,9 +31,212 @@ type BJPlus struct {
 	turn   int
 	msg    string
 	msgC   col
+
+	// competitive mode: no dealer, one pot, closest to 21 takes it
+	mode           int // 0 not picked yet, 1 classic, 2 competitive
+	first, oi      int
+	pot, potV      int64
+	voided, rebuys int64
 }
 
 const bpMe = 2
+
+func (g *BJPlus) comp() bool { return g.mode == 2 }
+
+// next moves play along in whichever mode is running.
+func (g *BJPlus) next(a *App) {
+	if g.comp() {
+		g.cAdvance(a)
+	} else {
+		g.advance(a)
+	}
+}
+
+func (g *BJPlus) cDeal(a *App) {
+	if len(g.shoe.c) < 80 {
+		g.shoe = newDeck(6)
+	}
+	ante := g.bet.amt
+	g.dealer, g.msg, g.phase, g.turn, g.pot, g.potV, g.oi = nil, "", 1, -1, 0, 0, -1
+	g.first = (g.first + 1) % 4
+	for i, s := range g.s {
+		s.cs, s.res, s.say, s.result, s.shown = nil, "", "", 0, 0
+		s.bet = ante
+		if s.me {
+			a.bal -= ante
+		} else {
+			if s.stack < ante*2 {
+				buy := max(500, ante*10) - s.stack
+				s.stack += buy
+				g.rebuys += buy
+				g.speak(a, i, pick("Reloading. ", "Back in. ", "More chips. ")+fmtN(s.stack)+".")
+			}
+			s.stack -= ante
+		}
+		g.pot += ante
+		a.fly(pileCols(ante)[0].d, s.x, 490, 640, 150, 20, 16, float64(i)*0.1, func() { g.potV += ante; sfx("chip") }).noFx = !s.me
+	}
+	a.after(0.5, func() {})
+	for r := 0; r < 2; r++ {
+		for k := 0; k < 4; k++ {
+			s := g.s[(g.first+k)%4]
+			a.after(0.24, func() { s.cs = append(s.cs, g.seatCard(s)) })
+		}
+	}
+	a.after(0.6, func() { g.cAdvance(a) })
+}
+
+func (g *BJPlus) cAdvance(a *App) {
+	g.oi++
+	for g.oi < 4 && bjTotal(g.s[(g.first+g.oi)%4].cs) == 21 {
+		i := (g.first + g.oi) % 4
+		if len(g.s[i].cs) == 2 {
+			g.speak(a, i, pick("Blackjack!", "Twenty-one!", "Beat that."))
+		}
+		g.oi++
+	}
+	if g.oi >= 4 {
+		g.turn = 4
+		a.after(0.5, func() { g.cSettle(a) })
+		return
+	}
+	g.turn = (g.first + g.oi) % 4
+	if !g.s[g.turn].me {
+		g.cBot(a, g.turn)
+	}
+}
+
+// standing is the best total already locked in by players who have finished.
+func (g *BJPlus) standing() int {
+	best := 0
+	for k := 0; k < g.oi; k++ {
+		if t := bjTotal(g.s[(g.first+k)%4].cs); t <= 21 {
+			best = max(best, t)
+		}
+	}
+	return best
+}
+
+func (g *BJPlus) cBot(a *App, i int) {
+	s := g.s[i]
+	a.after(1.0+rand.Float64()*1.3, func() {
+		t, soft := bjSoft(s.cs)
+		tgt := g.standing()
+		floor := 0
+		if g.oi < 3 {
+			floor = 17 // others still to come: don't sit on a weak total
+		}
+		hit := t < tgt || t < floor || (soft && t == 17 && floor > 0)
+		if rand.Float64() < s.wild*0.5 && t >= 13 && t <= 17 && t >= tgt {
+			hit = !hit
+		}
+		if hit && len(s.cs) == 2 && (t == 10 || t == 11) && s.stack >= s.bet && rand.Float64() < 0.6 {
+			s.stack -= s.bet
+			g.pot += s.bet
+			g.potV += s.bet
+			s.bet *= 2
+			sfx("chip")
+			g.speak(a, i, pick("Double down!", "Doubling.", "Double it."))
+			a.after(0.6, func() { s.cs = append(s.cs, g.seatCard(s)) })
+			a.after(0.7, func() {
+				if bjTotal(s.cs) > 21 {
+					g.speak(a, i, pick("Ugh, bust.", "No way."))
+				}
+				g.cAdvance(a)
+			})
+			return
+		}
+		if !hit {
+			if tgt > 0 && t == tgt {
+				g.speak(a, i, pick("I'll take the tie.", fmt.Sprintf("Staying on %d.", t)))
+			} else {
+				g.speak(a, i, pick("I'll stay.", "Stand.", "I'm good.", fmt.Sprintf("Staying on %d.", t)))
+			}
+			a.after(0.7, func() { g.cAdvance(a) })
+			return
+		}
+		if tgt > 0 && t < tgt {
+			g.speak(a, i, pick(fmt.Sprintf("Need to beat %d. Hit.", tgt), "Hit me.", "Gotta hit."))
+		} else {
+			g.speak(a, i, pick("Hit me.", "Hit.", "Card.", "One more."))
+		}
+		a.after(0.6, func() { s.cs = append(s.cs, g.seatCard(s)) })
+		a.after(0.6, func() {
+			switch t := bjTotal(s.cs); {
+			case t > 21:
+				g.speak(a, i, pick("Bust.", "Ugh, bust.", "Too many.", "Come on!"))
+				a.after(0.6, func() { g.cAdvance(a) })
+			case t == 21:
+				g.speak(a, i, pick("Twenty-one!", "Perfect."))
+				a.after(0.6, func() { g.cAdvance(a) })
+			default:
+				g.cBot(a, i)
+			}
+		})
+	})
+}
+
+// cSettle: closest to 21 without busting takes the pot; ties split, odd chips voided.
+func (g *BJPlus) cSettle(a *App) {
+	best := 0
+	for _, s := range g.s {
+		if t := bjTotal(s.cs); t <= 21 {
+			best = max(best, t)
+		}
+	}
+	var ws []int
+	for i, s := range g.s {
+		if bjTotal(s.cs) == best {
+			ws = append(ws, i)
+		}
+	}
+	me := g.s[bpMe]
+	if best == 0 { // everyone busted: bets go back
+		for _, s := range g.s {
+			s.res, s.resC, s.result = "Bust", rgb(200, 60, 60), 0
+			if s.me {
+				a.bal += s.bet
+			} else {
+				s.stack += s.bet
+			}
+		}
+		g.msg, g.msgC = "Everyone busted - bets returned", cWhite
+	} else {
+		sh := g.pot / int64(len(ws))
+		g.voided += g.pot - sh*int64(len(ws))
+		for i, s := range g.s {
+			s.result = -s.bet
+			s.res, s.resC = "Lose", rgb(200, 60, 60)
+			if bjTotal(s.cs) > 21 {
+				s.res = "Bust"
+			}
+			for _, w := range ws {
+				if w == i {
+					s.result += sh
+					s.res, s.resC = "Wins "+fmtN(sh), rgb(190, 140, 0)
+					if s.me {
+						a.bal += sh
+					} else {
+						s.stack += sh
+						g.speak(a, i, pick("Closest wins!", "Pay me.", "That's mine.", "Yes!"))
+					}
+				}
+			}
+		}
+		switch {
+		case me.result > 0 && len(ws) == 1:
+			g.msg, g.msgC = fmt.Sprintf("You take the pot with %d! +%s", best, fmtN(me.result)), cGold
+		case me.result+me.bet > 0:
+			g.msg, g.msgC = fmt.Sprintf("Tied on %d - pot split %d ways", best, len(ws)), cWhite
+		case len(ws) == 1:
+			g.msg, g.msgC = fmt.Sprintf("%s takes the pot with %d", g.s[ws[0]].name, best), rgb(255, 170, 170)
+		default:
+			g.msg, g.msgC = fmt.Sprintf("Pot split %d ways on %d", len(ws), best), rgb(255, 170, 170)
+		}
+		a.outcome(me.result)
+	}
+	g.pot, g.potV, g.phase, g.turn = 0, 0, 0, -1
+}
 
 func newBJPlus(a *App) Scene {
 	g := &BJPlus{bet: BetSel{}, shoe: newDeck(6), turn: -1}
@@ -295,12 +498,27 @@ func (g *BJPlus) Frame(a *App) {
 		a.setScene(a.menu)
 		return
 	}
-	if g.msg == "" {
+	if g.mode == 0 {
+		g.pickMode(a)
+		return
+	}
+	if g.comp() {
+		if g.msg == "" && g.phase == 0 {
+			txt("CLOSEST TO 21 TAKES THE POT  ·  TIES SPLIT IT", 640, 250, 18, rgba(255, 220, 90, 110), 0)
+		}
+		if g.potV > 0 {
+			chipPile(640, 140, 16, g.potV)
+			otxt("Pot "+fmtN(g.potV), 640, 186, 28, cWhite, 0)
+		} else if g.phase == 0 && g.msg == "" {
+			otxt("One pot. No dealer.", 640, 150, 26, rgba(255, 255, 255, 120), 0)
+		}
+	} else if g.msg == "" {
 		txt("BLACKJACK PAYS 3 TO 2  ·  DEALER STANDS ON 17", 640, 250, 18, rgba(255, 220, 90, 110), 0)
 	}
 	rowLayout(g.dealer, 640, 150, 54)
 	drawAll(a, g.dealer)
-	if len(g.dealer) > 0 {
+	if g.comp() {
+	} else if len(g.dealer) > 0 {
 		var up []*vcard
 		for _, c := range g.dealer {
 			if c.up {
@@ -323,7 +541,7 @@ func (g *BJPlus) Frame(a *App) {
 		stack := s.stack
 		if s.me {
 			stack = a.bal
-			if g.phase == 1 && s.bet > g.bet.amt {
+			if g.phase == 1 && s.bet > g.bet.amt && !g.comp() {
 				chipPile(s.x+44, 312, 15, s.bet-g.bet.amt)
 			}
 		} else {
@@ -342,34 +560,90 @@ func (g *BJPlus) Frame(a *App) {
 			bubble("", s.x, 290, 0, 1+int(a.now*2.5)%3)
 		}
 	}
-	if g.bet.amt > 0 {
+	g.bet.hide = g.comp() && g.phase != 0
+	if g.bet.amt > 0 && !g.bet.hide {
 		txt(fmtN(g.bet.amt), 800, 338, 15, cWhite, 0)
 	}
 	banner(g.msg, 250, 30, g.msgC)
 	idle := g.phase == 0 && !a.busy()
 	g.bet.ui(a, idle)
 	if g.phase == 0 {
+		ml := "Mode: Classic"
+		if g.comp() {
+			ml = "Mode: Competitive"
+		}
+		if a.button(ml, 500, 636, 300, 64, idle) {
+			g.mode = 0
+		}
 		if a.button("Deal", 900, 636, 220, 64, idle && g.bet.ok(a)) {
-			g.deal(a)
+			if g.comp() {
+				g.cDeal(a)
+			} else {
+				g.deal(a)
+			}
 		}
 	} else if g.turn == bpMe && !a.busy() {
 		s := g.s[bpMe]
-		hit := func() {
+		if a.button("Hit", 520, 636, 170, 64, true) {
 			s.cs = append(s.cs, g.card(true))
 			if bjTotal(s.cs) >= 21 {
-				a.after(0.6, func() { g.advance(a) })
+				a.after(0.6, func() { g.next(a) })
 			}
-		}
-		if a.button("Hit", 520, 636, 170, 64, true) {
-			hit()
 		} else if a.button("Stand", 706, 636, 170, 64, true) {
-			g.advance(a)
+			g.next(a)
 		} else if a.button("Double", 892, 636, 170, 64, len(s.cs) == 2 && a.bal >= s.bet) {
 			a.bal -= s.bet
-			a.fly(pileCols(s.bet)[0].d, 977, 668, s.x+44, 312, 29, 15, 0, nil)
+			if g.comp() {
+				g.pot += s.bet
+				add := s.bet
+				a.fly(pileCols(add)[0].d, 977, 668, 640, 150, 29, 16, 0, func() { g.potV += add; sfx("chip") })
+			} else {
+				a.fly(pileCols(s.bet)[0].d, 977, 668, s.x+44, 312, 29, 15, 0, nil)
+			}
 			s.bet *= 2
 			s.cs = append(s.cs, g.card(true))
-			a.after(0.7, func() { g.advance(a) })
+			a.after(0.7, func() { g.next(a) })
+		}
+	}
+}
+
+// pickMode is the "how do you want to play" prompt shown when you sit down.
+func (g *BJPlus) pickMode(a *App) {
+	otxt("How do you want to play?", 640, 130, 40, cGold, 0)
+	opts := []struct {
+		name  string
+		lines []string
+	}{
+		{"Classic", []string{"Everyone plays their own hand", "against the dealer.", "Separate bets. Blackjack pays 3 to 2."}},
+		{"Competitive", []string{"No dealer. Everyone antes into one pot.", "Closest to 21 without busting takes it all.", "Ties split the pot."}},
+	}
+	for i, o := range opts {
+		x := 150 + float64(i)*510
+		hov := a.hot(x, 200, 470, 300)
+		sprite(fmt.Sprint("bjmode|", i, hov), x-4, 196, 478, 312, func() {
+			rrect(4, 10, 470, 300, 18, rgba(0, 0, 0, 80))
+			c := rgb(12, 74, 30)
+			if hov {
+				c = rgb(20, 100, 42)
+			}
+			rrect(4, 4, 470, 300, 18, c)
+			if hov {
+				rrectS(4, 4, 470, 300, 18, 4, cGold)
+			} else {
+				rrectS(4, 4, 470, 300, 18, 2, rgba(255, 215, 80, 110))
+			}
+			otxtRaw(o.name, 239, 70, 40, cWhite, 0)
+			for k, l := range o.lines {
+				txt(l, 239, 140+float64(k)*34, 21, cWhite, 0)
+			}
+		})
+		if hov && a.click {
+			g.mode = i + 1
+			g.dealer, g.msg = nil, ""
+			for _, s := range g.s {
+				s.cs, s.res, s.say, s.shown = nil, "", "", 0
+			}
+			sfx("click")
 		}
 	}
 }

@@ -83,6 +83,24 @@ func bubble(s string, x, y float64, dir int, n int) {
 		})
 		return
 	}
+	if dir == 2 {
+		sprite(fmt.Sprint("bubu|", s, n), x-w/2-2, y-2, w+4, 54, func() {
+			poly(cWhite, w/2-7, 14, w/2+11, 14, w/2+2, 2)
+			rrect(2, 13, w, 38, 14, cWhite)
+			if s == "" {
+				for k := 0; k < 3; k++ {
+					c := rgb(190, 190, 190)
+					if k < n {
+						c = rgb(40, 40, 40)
+					}
+					circle(2+w/2+float64(k-1)*16, 32, 5, c)
+				}
+			} else {
+				txt(s, 2+w/2, 32, 19, rgb(25, 25, 25), 0)
+			}
+		})
+		return
+	}
 	x0 := x + 12
 	if dir < 0 {
 		x0 = x - 12 - w

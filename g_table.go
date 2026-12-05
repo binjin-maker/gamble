@@ -14,7 +14,8 @@ type ChipSel struct{ d int64 }
 func (c *ChipSel) pos() (float64, float64) {
 	for i, d := range chipDenoms {
 		if d == c.d {
-			return 62 + float64(i)*66, 656
+			x, y := trayPos(i)
+			return x, y - 6
 		}
 	}
 	return 62, 656
@@ -30,17 +31,17 @@ func (c *ChipSel) ui(a *App, total int64) {
 		}
 	}
 	for i, d := range chipDenoms {
-		x, y := 62+float64(i)*66, 662.0
+		x, y := trayPos(i)
 		if d > a.bal {
-			chipGrey(x, y, 29, d)
+			chipGrey(x, y, trayR, d)
 			continue
 		}
-		hov := math.Hypot(a.mx-x, a.my-y) < 30
+		hov := math.Hypot(a.mx-x, a.my-y) < trayR+1
 		if d == c.d {
 			y -= 6
-			sprite("selring", x-36, y-36, 72, 72, func() { circle(36, 36, 34, cGold) })
+			sprite("selring", x-28, y-28, 56, 56, func() { circle(28, 28, trayR+4, cGold) })
 		}
-		chip(x, y, 29, d, true)
+		chip(x, y, trayR, d, true)
 		if hov && a.click {
 			c.d = d
 			sfx("chip")
@@ -237,7 +238,7 @@ func (g *Roulette) Frame(a *App) {
 	}
 	banner(g.msg, 545, 34, g.msgC)
 	g.sel.ui(a, g.total())
-	if a.button("Clear", 372, 640, 96, 46, open && g.total() > 0) {
+	if a.button("Clear", 372, 578, 92, 40, open && g.total() > 0) {
 		a.bal += g.total()
 		g.bets = map[int]int64{}
 	}
@@ -476,7 +477,7 @@ func (g *Craps) Frame(a *App) {
 	} else {
 		ret = g.bets[2] + g.bets[3] + g.bets[4]
 	}
-	if a.button("Clear", 372, 640, 96, 46, open && ret > 0) {
+	if a.button("Clear", 372, 578, 92, 40, open && ret > 0) {
 		a.bal += ret
 		if g.point == 0 {
 			g.bets[0], g.bets[1] = 0, 0

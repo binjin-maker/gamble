@@ -156,9 +156,18 @@ type TCP struct {
 	ppBet  int64
 	lines  []string
 	played bool
+
+	// table mode (nb > 0): you against a row of bots for the pot
+	nb             int
+	seats          []*pSeat
+	turn, btn      int
+	pot, potV      int64
+	twait          bool
+	voided, rebuys int64
+	ppNet          int64
 }
 
-func newTCP(a *App) Scene { return &TCP{bet: BetSel{}} }
+func newTCP(a *App) Scene { return &TCP{bet: BetSel{}, nb: 3, turn: -1} }
 func (g *TCP) Idle() bool { return g.phase == 0 }
 
 func cardsOf(v []*vcard) []Card {
@@ -174,6 +183,11 @@ func (g *TCP) Frame(a *App) {
 		a.setScene(a.menu)
 		return
 	}
+	if g.nb > 0 {
+		g.tableFrame(a)
+		return
+	}
+	g.bet.hide = false
 	rowLayout(g.dl, 640, 180, 124)
 	rowLayout(g.pl, 640, 450, 124)
 	drawAll(a, g.dl)
@@ -213,6 +227,9 @@ func (g *TCP) Frame(a *App) {
 	idle := g.phase == 0 && !a.busy()
 	g.bet.ui(a, idle)
 	if g.phase == 0 {
+		if nb := a.botStepper(500, 588, g.nb, 0, 6, idle); nb != g.nb {
+			g.nb, g.pl, g.dl, g.msg, g.lines, g.played = nb, nil, nil, "", nil, false
+		}
 		lbl := "Pair Plus: Off"
 		if g.pp {
 			lbl = "Pair Plus: On"

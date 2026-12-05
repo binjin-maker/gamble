@@ -59,6 +59,14 @@ func setupTest(a *App) {
 			for k := range helpText {
 				a.seen[k] = true
 			}
+		case "dbg":
+			if g, ok := a.scene.(*Draw5); ok {
+				acted := ""
+				for _, s := range g.seats {
+					acted += fmt.Sprint(s.acted, s.folded, len(s.cs), " ")
+				}
+				fmt.Println("DBG now", a.now, "stage", g.stage, "turn", g.turn, "wait", g.wait, "busy", a.busy(), "q", len(a.q.steps), "btn", g.btn, acted)
+			}
 		case "menu":
 			a.setScene(a.menu)
 		case "bal":

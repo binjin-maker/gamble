@@ -20,6 +20,7 @@ type wtSeat struct {
 	folded bool
 	raised bool
 	in     int64
+	fees   int64 // paid for pulls (goes to the pot, but nobody has to match it)
 	say    string
 	sayT   float64
 	won    int64
@@ -47,6 +48,7 @@ type Watattac struct {
 	voided  int64
 	rebuys  int64
 	waiting bool
+	fewer   bool
 }
 
 const wtMaxRaises = 4
@@ -209,6 +211,27 @@ func (g *Watattac) put(a *App, i int, amt int64, delay float64) {
 	f.noFx = !s.me
 }
 
+// fee pays for a pull: chips go to the pot without raising what others owe.
+func (g *Watattac) fee(a *App, i int, amt int64) {
+	s := g.s[i]
+	fx, fy := s.x, s.y+30
+	if s.me {
+		a.bal -= amt
+		fx, fy = 900, 500
+	} else {
+		s.stack -= amt
+	}
+	s.fees += amt
+	g.pot += amt
+	a.fly(pileCols(amt)[0].d, fx, fy, 640, 118, 18, 16, 0.1, func() { g.potV += amt; sfx("chip") }).noFx = !s.me
+}
+
+// canPull: room in the hand, and chips to cover the call plus the pull price (one ante).
+func (g *Watattac) canPull(a *App, i int) bool {
+	s := g.s[i]
+	return !s.stayed && !s.folded && len(s.cs) < 5 && g.chips(a, i) >= g.owe(i)+g.ante
+}
+
 func (g *Watattac) deal(a *App) {
 	g.ante = g.bet.amt
 	g.deck, g.mid, g.msg, g.phase, g.turn, g.pot, g.potV, g.cur, g.raises, g.mult = newDeck(1), nil, "", 1, -1, 0, 0, 0, 0, 1
@@ -216,6 +239,7 @@ func (g *Watattac) deal(a *App) {
 	g.waiting = true
 	for i, s := range g.s {
 		s.cs, s.stayed, s.folded, s.say, s.won, s.in, s.big, s.neg = nil, false, false, "", 0, 0, map[*vcard]bool{}, map[*vcard]bool{}
+		s.fees = 0
 		s.raised, s.manual = false, false
 		// bots only rebuy between hands, and only when they can't cover the ante
 		if !s.me && s.stack < g.ante {
@@ -292,6 +316,7 @@ func (g *Watattac) owe(i int) int64 { return g.cur - g.s[i].in }
 
 func (g *Watattac) pull(a *App, i int) {
 	g.put(a, i, g.owe(i), 0)
+	g.fee(a, i, g.ante)
 	g.give(i)
 	g.next(a, 0.6)
 }
@@ -361,6 +386,7 @@ func (g *Watattac) winProb(i int) float64 {
 		}
 	}
 	mine := iabs(wtTotal(cardsOf(g.s[i].cs), g.mid.c) - 20)
+	nMine := len(g.s[i].cs)
 	const N = 240
 	win := 0.0
 	for it := 0; it < N; it++ {
@@ -383,10 +409,10 @@ func (g *Watattac) winProb(i int) float64 {
 					break
 				}
 			}
-			if d < mine {
+			if d < mine || (d == mine && len(s.cs) < nMine) {
 				res = 0
 				break
-			} else if d == mine {
+			} else if d == mine && len(s.cs) == nMine {
 				res = math.Min(res, 0.5)
 			}
 		}
@@ -407,7 +433,7 @@ func (g *Watattac) bot(a *App, i int) {
 		cs := cardsOf(s.cs)
 		d := float64(iabs(wtTotal(cs, g.mid.c) - 20))
 		exp := d
-		canPull := !s.stayed && len(cs) < 5
+		canPull := g.canPull(a, i)
 		if canPull {
 			exp = 0
 			for r := 0; r < 13; r++ {
@@ -479,12 +505,24 @@ func (g *Watattac) showdown(a *App) {
 				best = min(best, iabs(g.total(i)-20))
 			}
 		}
-		var ws []int
+		// same distance? the hand that got there with fewer cards wins
+		few := 99
 		for i, s := range g.s {
 			if !s.folded && iabs(g.total(i)-20) == best {
-				ws = append(ws, i)
+				few = min(few, len(s.cs))
 			}
 		}
+		var ws []int
+		tied := 0
+		for i, s := range g.s {
+			if !s.folded && iabs(g.total(i)-20) == best {
+				tied++
+				if len(s.cs) == few {
+					ws = append(ws, i)
+				}
+			}
+		}
+		g.fewer = tied > len(ws)
 		g.award(a, ws, best)
 	})
 }
@@ -504,16 +542,23 @@ func (g *Watattac) award(a *App, ws []int, best int) {
 	how := ""
 	switch {
 	case best == 0:
-		how = " (exactly 20)"
+		how = " (exactly 20"
 	case best > 0:
-		how = fmt.Sprintf(" (%d away)", best)
+		how = fmt.Sprintf(" (%d away", best)
 	}
+	if how != "" {
+		if g.fewer {
+			how += ", fewest cards"
+		}
+		how += ")"
+	}
+	g.fewer = false
 	me := g.s[0]
 	switch {
 	case me.won > 0 && len(ws) == 1 && best < 0:
-		g.msg, g.msgC = "Everyone folded - you take the pot! +"+fmtN(me.won-me.in), cGold
+		g.msg, g.msgC = "Everyone folded - you take the pot! +"+fmtN(me.won-me.in-me.fees), cGold
 	case me.won > 0 && len(ws) == 1:
-		g.msg, g.msgC = "You win the pot! +"+fmtN(me.won-me.in)+how, cGold
+		g.msg, g.msgC = "You win the pot! +"+fmtN(me.won-me.in-me.fees)+how, cGold
 	case me.won > 0:
 		g.msg, g.msgC = "Tie - pot split, you get "+fmtN(me.won)+how, cWhite
 	case len(ws) == 1:
@@ -521,8 +566,8 @@ func (g *Watattac) award(a *App, ws []int, best int) {
 	default:
 		g.msg, g.msgC = "Mabel and Duke split the pot"+how, rgb(255, 170, 170)
 	}
-	if me.won != me.in {
-		a.outcome(me.won - me.in)
+	if me.won != me.in+me.fees {
+		a.outcome(me.won - me.in - me.fees)
 	}
 	for i := 1; i < 3; i++ {
 		s := g.s[i]
@@ -611,6 +656,7 @@ func (g *Watattac) Frame(a *App) {
 				}
 				return picked, val
 			}
+			pill(fmt.Sprintf("%+d", s.cardVal(c)), c.x, c.y-26, 17, rgba(0, 0, 0, 215), cGold)
 			if ok, v := tog(c.y+30, "+", "-", s.neg[c]); ok {
 				s.neg[c], s.manual = v, true
 				sfx("click")
@@ -672,7 +718,7 @@ func (g *Watattac) Frame(a *App) {
 			pill(tag, tx, ty, 18, tagC, cWhite)
 		}
 		if g.phase != 0 && s.in > 0 && !s.me {
-			txt("in for "+fmtN(s.in), s.x, s.y+90, 15, rgba(255, 255, 255, 160), 0)
+			txt("in for "+fmtN(s.in+s.fees), s.x, s.y+90, 15, rgba(255, 255, 255, 160), 0)
 		}
 		if !s.me {
 			dir, bx := 1, s.x+float64(len(s.cs))*15+34
@@ -713,7 +759,7 @@ func (g *Watattac) Frame(a *App) {
 		}
 		return
 	}
-	sl, pl := "Stay", "Pull"
+	sl, pl := "Stay", "Pull +"+fmtN(g.ante)
 	if owe > 0 {
 		sl, pl = "Call & Stay", "Call & Pull"
 	}
@@ -721,7 +767,7 @@ func (g *Watattac) Frame(a *App) {
 		g.stay(a, 0)
 		return
 	}
-	if a.button(pl, 838, 636, 180, 64, len(me.cs) < 5) {
+	if a.button(pl, 838, 636, 180, 64, g.canPull(a, 0)) {
 		g.pull(a, 0)
 		return
 	}
