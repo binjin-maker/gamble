@@ -33,7 +33,8 @@ type BJPlus struct {
 	msgC   col
 
 	// competitive mode: no dealer, one pot, closest to 21 takes it
-	mode           int // 0 not picked yet, 1 classic, 2 competitive
+	mode           int // 0 not picked yet, 1 classic, 2 competitive, 3 royalty
+	crown          int // seat wearing the crown (royalty), -1 = nobody
 	first, oi      int
 	pot, potV      int64
 	voided, rebuys int64
@@ -41,7 +42,24 @@ type BJPlus struct {
 
 const bpMe = 2
 
-func (g *BJPlus) comp() bool { return g.mode == 2 }
+func (g *BJPlus) comp() bool { return g.mode >= 2 }
+
+// royal: competitive rules with hidden hands, court-card tie-breaks, tribute and the crown.
+func (g *BJPlus) royal() bool { return g.mode == 3 }
+
+func courts(cs []*vcard) (n int) {
+	for _, c := range cs {
+		if r := rankOf(c.c); r >= 9 && r <= 11 {
+			n++
+		}
+	}
+	return
+}
+
+// royal21 is an Ace with a King, and nothing else.
+func royal21(cs []*vcard) bool {
+	return len(cs) == 2 && (rankOf(cs[0].c) == 12 && rankOf(cs[1].c) == 11 || rankOf(cs[0].c) == 11 && rankOf(cs[1].c) == 12)
+}
 
 // next moves play along in whichever mode is running.
 func (g *BJPlus) next(a *App) {
@@ -88,7 +106,7 @@ func (g *BJPlus) cAdvance(a *App) {
 	g.oi++
 	for g.oi < 4 && bjTotal(g.s[(g.first+g.oi)%4].cs) == 21 {
 		i := (g.first + g.oi) % 4
-		if len(g.s[i].cs) == 2 {
+		if len(g.s[i].cs) == 2 && !g.royal() {
 			g.speak(a, i, pick("Blackjack!", "Twenty-one!", "Beat that."))
 		}
 		g.oi++
@@ -122,7 +140,7 @@ func (g *BJPlus) cBot(a *App, i int) {
 		tgt := g.standing()
 		// everyone's cards are face up: a strong hand still waiting to act is a total to beat too,
 		// since its owner can simply stand on it
-		for k := g.oi + 1; k < 4; k++ {
+		for k := g.oi + 1; k < 4 && !g.royal(); k++ {
 			if lt := bjTotal(g.s[(g.first+k)%4].cs); lt >= 17 && lt <= 21 {
 				tgt = max(tgt, lt)
 			}
@@ -130,6 +148,9 @@ func (g *BJPlus) cBot(a *App, i int) {
 		floor := 0
 		if g.oi < 3 {
 			floor = 17 // others still to come: don't sit on a weak total
+		}
+		if g.royal() { // nobody can see anybody: just play the hand
+			tgt, floor = 0, 17
 		}
 		hit := t < tgt || t < floor || (soft && t == 17 && floor > 0)
 		if rand.Float64() < s.wild*0.5 && t >= 13 && t <= 17 && t >= tgt {
@@ -152,7 +173,9 @@ func (g *BJPlus) cBot(a *App, i int) {
 			return
 		}
 		if !hit {
-			if tgt > 0 && t == tgt {
+			if g.royal() {
+				g.speak(a, i, pick("I'll stay.", "Stand.", "I'm good.", "This will do.", "Fit for a king."))
+			} else if tgt > 0 && t == tgt {
 				g.speak(a, i, pick("I'll take the tie.", fmt.Sprintf("Staying on %d.", t)))
 			} else {
 				g.speak(a, i, pick("I'll stay.", "Stand.", "I'm good.", fmt.Sprintf("Staying on %d.", t)))
@@ -169,10 +192,15 @@ func (g *BJPlus) cBot(a *App, i int) {
 		a.after(0.6, func() {
 			switch t := bjTotal(s.cs); {
 			case t > 21:
+				for _, c := range s.cs { // a bust has to be shown
+					c.up = true
+				}
 				g.speak(a, i, pick("Bust.", "Ugh, bust.", "Too many.", "Come on!"))
 				a.after(0.6, func() { g.cAdvance(a) })
 			case t == 21:
-				g.speak(a, i, pick("Twenty-one!", "Perfect."))
+				if !g.royal() {
+					g.speak(a, i, pick("Twenty-one!", "Perfect."))
+				}
 				a.after(0.6, func() { g.cAdvance(a) })
 			default:
 				g.cBot(a, i)
@@ -196,6 +224,17 @@ func (g *BJPlus) cSettle(a *App) {
 		}
 	}
 	me := g.s[bpMe]
+	why := ""
+	if g.royal() {
+		for _, s := range g.s {
+			for _, c := range s.cs { // the reveal
+				c.up = true
+			}
+		}
+		if best > 0 {
+			ws, why = g.royalWinners(a, ws)
+		}
+	}
 	if best == 0 { // everyone busted: bets go back
 		for _, s := range g.s {
 			s.res, s.resC, s.result = "Bust", rgb(200, 60, 60), 0
@@ -240,13 +279,74 @@ func (g *BJPlus) cSettle(a *App) {
 		default:
 			g.msg, g.msgC = fmt.Sprintf("Pot split %d ways on %d", len(ws), best), rgb(255, 170, 170)
 		}
+		if why != "" {
+			g.msg += "  ·  " + why
+		}
+		if g.royal() && len(ws) == 1 {
+			g.crown = ws[0]
+		}
 		a.outcomeS(me.result)
 	}
 	g.pot, g.potV, g.phase, g.turn = 0, 0, 0, -1
 }
 
+// royalWinners narrows a tie on total the royal way: an Ace-King beats everything, then
+// the hand with more court cards, then whoever wears the crown. An Ace-King also takes
+// tribute: every other player pays one more ante into the pot.
+func (g *BJPlus) royalWinners(a *App, ws []int) ([]int, string) {
+	score := func(i int) int {
+		s, v := g.s[i], 0
+		if royal21(s.cs) {
+			v += 1000
+		}
+		v += courts(s.cs) * 10
+		if i == g.crown {
+			v++
+		}
+		return v
+	}
+	top := 0
+	for _, i := range ws {
+		top = max(top, score(i))
+	}
+	var out []int
+	for _, i := range ws {
+		if score(i) == top {
+			out = append(out, i)
+		}
+	}
+	why := ""
+	switch {
+	case top >= 1000:
+		why = "Royal 21! The table pays tribute"
+		ante := g.bet.amt
+		for i, s := range g.s {
+			if royal21(s.cs) {
+				continue
+			}
+			pay := min(ante, s.stack)
+			if s.me {
+				pay = min(ante, a.bal)
+				a.bal -= pay
+			} else {
+				s.stack -= pay
+			}
+			if pay > 0 {
+				s.bet += pay
+				g.pot += pay
+				a.fly(pileCols(pay)[0].d, s.x, 490, 640, 150, 20, 16, float64(i)*0.08, func() { sfx("chip") }).by(s.name, s.me)
+			}
+		}
+	case len(out) < len(ws) && top >= 10 && top%10 == 0:
+		why = "court cards break the tie"
+	case len(out) < len(ws) && top%10 == 1:
+		why = "the crown breaks the tie"
+	}
+	return out, why
+}
+
 func newBJPlus(a *App) Scene {
-	g := &BJPlus{bet: BetSel{}, shoe: newDeck(6), turn: -1}
+	g := &BJPlus{bet: BetSel{}, shoe: newDeck(6), turn: -1, crown: -1}
 	g.s[0] = &bpSeat{name: "Mabel", stack: botStack("Mabel"), x: 160, wild: 0.03}
 	g.s[1] = &bpSeat{name: "Duke", stack: botStack("Duke"), x: 480, wild: 0.08}
 	g.s[2] = &bpSeat{name: "You", x: 800, me: true}
@@ -290,7 +390,7 @@ func (g *BJPlus) seatCard(s *bpSeat) *vcard {
 		c.sc = 0.72
 		return c
 	}
-	return botCard(g.card(true), s.name)
+	return botCard(g.card(!g.royal()), s.name) // royalty: hands stay hidden
 }
 
 func (g *BJPlus) deal(a *App) {
@@ -511,14 +611,20 @@ func (g *BJPlus) Frame(a *App) {
 		return
 	}
 	if g.comp() {
-		if g.msg == "" && g.phase == 0 {
+		if g.msg == "" && g.phase == 0 && g.royal() {
+			txt("HANDS STAY HIDDEN  ·  COURT CARDS BREAK TIES  ·  ACE + KING TAKES TRIBUTE", 640, 250, 18, rgba(255, 220, 90, 110), 0)
+		} else if g.msg == "" && g.phase == 0 {
 			txt("CLOSEST TO 21 TAKES THE POT  ·  TIES SPLIT IT", 640, 250, 18, rgba(255, 220, 90, 110), 0)
 		}
 		if g.potV > 0 {
 			chipPile(640, 140, 16, g.potV)
 			otxt("Pot "+fmtN(g.potV), 640, 186, 28, cWhite, 0)
 		} else if g.phase == 0 && g.msg == "" {
-			otxt("One pot. No dealer.", 640, 150, 26, rgba(255, 255, 255, 120), 0)
+			if g.royal() {
+				otxt("Royalty", 640, 150, 34, cGold, 0)
+			} else {
+				otxt("One pot. No dealer.", 640, 150, 26, rgba(255, 255, 255, 120), 0)
+			}
 		}
 	} else if g.msg == "" {
 		txt("BLACKJACK PAYS 3 TO 2  ·  DEALER STANDS ON 17", 640, 250, 18, rgba(255, 220, 90, 110), 0)
@@ -541,7 +647,20 @@ func (g *BJPlus) Frame(a *App) {
 		rowLayout(s.cs, s.x, 400, 30)
 		drawAll(a, s.cs)
 		if len(s.cs) > 0 {
-			otxt(fmt.Sprint(bjTotal(s.cs)), s.x-float64(len(s.cs)-1)*15-66, 400, 26, cWhite, 0)
+			tot := fmt.Sprint(bjTotal(s.cs))
+			if !s.cs[0].up {
+				tot = "?"
+			}
+			otxt(tot, s.x-float64(len(s.cs)-1)*15-66, 400, 26, cWhite, 0)
+		}
+		if g.royal() && g.crown == i {
+			sprite("crown", s.x-22, 432, 44, 30, func() {
+				poly(rgb(150, 100, 0), 2, 28, 2, 8, 12, 18, 22, 2, 32, 18, 42, 8, 42, 28)
+				poly(cGold, 4, 26, 4, 12, 13, 21, 22, 6, 31, 21, 40, 12, 40, 26)
+				for _, x := range []float64{4, 22, 40} {
+					circle(x, 8-map[float64]float64{22: 4}[x], 3, rgb(255, 90, 90))
+				}
+			})
 		}
 		if g.phase == 1 && g.turn == i && !(s.me && a.busy()) {
 			sprite(fmt.Sprint("turn|", 150.0), s.x-84, 453, 168, 92, func() { rrectS(4, 4, 160, 84, 8, 4, cGold) })
@@ -577,10 +696,7 @@ func (g *BJPlus) Frame(a *App) {
 	idle := g.phase == 0 && !a.busy()
 	g.bet.ui(a, idle)
 	if g.phase == 0 {
-		ml := "Mode: Classic"
-		if g.comp() {
-			ml = "Mode: Competitive"
-		}
+		ml := "Mode: " + []string{"", "Classic", "Competitive", "Royalty"}[g.mode]
 		if a.button(ml, 500, 636, 300, 64, idle) {
 			g.mode = 0
 		}
@@ -623,27 +739,39 @@ func (g *BJPlus) pickMode(a *App) {
 		name  string
 		lines []string
 	}{
-		{"Classic", []string{"Everyone plays their own hand", "against the dealer.", "Separate bets. Blackjack pays 3 to 2."}},
-		{"Competitive", []string{"No dealer. Everyone antes into one pot.", "Closest to 21 without busting takes it all.", "Ties split the pot."}},
+		{"Classic", []string{"Everyone plays their own", "hand against the dealer.", "Separate bets.", "Blackjack pays 3 to 2."}},
+		{"Competitive", []string{"No dealer. One pot.", "Closest to 21 without", "busting takes it all.", "Ties split the pot."}},
+		{"Royalty", []string{"One pot, and every hand stays", "face down until the reveal.", "Court cards break ties.", "Ace + King takes tribute.", "The winner wears the crown."}},
 	}
 	for i, o := range opts {
-		x := 150 + float64(i)*510
-		hov := a.hot(x, 200, 470, 300)
-		sprite(fmt.Sprint("bjmode|", i, hov), x-4, 196, 478, 312, func() {
-			rrect(4, 10, 470, 300, 18, rgba(0, 0, 0, 80))
+		const w = 350.0
+		x := 95 + float64(i)*370
+		hov := a.hot(x, 200, w, 300)
+		sprite(fmt.Sprint("bjmode|", i, hov), x-4, 196, w+8, 312, func() {
+			rrect(4, 10, w, 300, 18, rgba(0, 0, 0, 80))
 			c := rgb(12, 74, 30)
+			if i == 2 {
+				c = rgb(70, 20, 90)
+			}
 			if hov {
 				c = rgb(20, 100, 42)
+				if i == 2 {
+					c = rgb(98, 34, 124)
+				}
 			}
-			rrect(4, 4, 470, 300, 18, c)
+			rrect(4, 4, w, 300, 18, c)
 			if hov {
-				rrectS(4, 4, 470, 300, 18, 4, cGold)
+				rrectS(4, 4, w, 300, 18, 4, cGold)
 			} else {
-				rrectS(4, 4, 470, 300, 18, 2, rgba(255, 215, 80, 110))
+				rrectS(4, 4, w, 300, 18, 2, rgba(255, 215, 80, 110))
 			}
-			otxtRaw(o.name, 239, 70, 40, cWhite, 0)
+			nc := col(cWhite)
+			if i == 2 {
+				nc = cGold
+			}
+			otxtRaw(o.name, 4+w/2, 62, 38, nc, 0)
 			for k, l := range o.lines {
-				txt(l, 239, 140+float64(k)*34, 21, cWhite, 0)
+				txt(l, 4+w/2, 124+float64(k)*31, 19, cWhite, 0)
 			}
 		})
 		if hov && a.click {

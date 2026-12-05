@@ -21,7 +21,8 @@ var helpText = map[string][]string{
 		"Classic: everyone plays their own hand against the dealer. Blackjack pays 3 to 2.",
 		"Competitive: no dealer. Everyone antes into one pot and the closest to 21 without busting takes it all. Ties split.",
 		"Hit, Stand or Double on your turn. No splits at this table.",
-		"The Mode button switches between the two between hands.",
+		"Royalty: competitive, but every hand stays face down until the reveal (you only see your own). On a tie the hand with more Jacks, Queens and Kings wins, then whoever wears the crown from the last round. Ace + King is a Royal 21: it beats everything and every other player pays one more ante.",
+		"The Mode button switches modes between hands.",
 	},
 	"Video Poker": {
 		"Jacks or Better. Set a bet and Deal to get five cards.",

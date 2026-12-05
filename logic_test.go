@@ -617,3 +617,32 @@ func TestChanceLuck(t *testing.T) {
 		t.Logf("slots pays back %.0f%% at %.0f%% luck", float64(ret)/n*100, lc*100)
 	}
 }
+
+func TestRoyalty(t *testing.T) {
+	mk := func(ids ...int) []*vcard {
+		var cs []*vcard
+		for _, id := range ids {
+			cs = append(cs, &vcard{c: id})
+		}
+		return cs
+	}
+	a := newTestApp()
+	g := newBJPlus(a).(*BJPlus)
+	g.mode = 3
+	g.bet.amt = 10
+	// K+Q (20, two courts) beats 10+10 (20, none); A+K beats A+Q
+	g.s[0].cs, g.s[1].cs, g.s[2].cs, g.s[3].cs = mk(11, 10), mk(8, 21), mk(8, 34), mk(0, 1)
+	if ws, _ := g.royalWinners(a, []int{0, 1, 2}); len(ws) != 1 || ws[0] != 0 {
+		t.Fatalf("courts tie-break: %v", ws)
+	}
+	g.crown = 2
+	if ws, _ := g.royalWinners(a, []int{1, 2}); len(ws) != 1 || ws[0] != 2 {
+		t.Fatalf("crown tie-break: %v", ws)
+	}
+	g.s[0].cs, g.s[1].cs = mk(12, 11), mk(25, 10)
+	bal, pot := a.bal, g.pot
+	ws, why := g.royalWinners(a, []int{0, 1})
+	if len(ws) != 1 || ws[0] != 0 || why == "" || a.bal != bal-10 || g.pot != pot+30 {
+		t.Fatalf("royal 21: %v %q bal %d pot %d", ws, why, a.bal-bal, g.pot-pot)
+	}
+}
