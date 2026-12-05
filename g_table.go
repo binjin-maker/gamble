@@ -716,8 +716,10 @@ func (g *Keno) Frame(a *App) {
 			p, h := g.count()
 			ret := kenoPay[p][h] * g.wag
 			a.bal += ret
-			if ret > 0 {
-				g.msg, g.msgC = fmt.Sprintf("%d hits - you win %s!", h, fmtN(ret)), cGold
+			if ret == g.wag {
+				g.msg, g.msgC = fmt.Sprintf("%d hits - bet back", h), cWhite
+			} else if ret > 0 {
+				g.msg, g.msgC = fmt.Sprintf("%d hits - you win %s!", h, fmtN(ret-g.wag)), cGold
 			} else {
 				g.msg, g.msgC = fmt.Sprintf("%d hits - no win", h), rgb(255, 170, 170)
 			}

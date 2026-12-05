@@ -531,17 +531,16 @@ func TestLuck(t *testing.T) {
 }
 
 func TestWallet(t *testing.T) {
-	cases := []struct{ had, sb, st, ret, want int64 }{
-		{500, 100, 100, 200, 150}, // blue stake doubles: stake back + half the 100 profit stays blue
-		{500, 100, 100, 0, 0},     // lost
-		{500, 100, 100, 100, 100}, // push
-		{200, 100, 100, 200, 100}, // under 250 blue: all profit goes green
-		{500, 50, 100, 300, 100},  // half blue stake, profit 200 -> blue's share 100 -> 50 stays blue
-		{500, 100, 100, 50, 50},   // half back (surrender)
-		{500, 0, 100, 400, 0},     // all-green stake never makes blue
+	cases := []struct{ sb, st, ret, want int64 }{
+		{100, 100, 200, 100}, // win: blue stake back, profit is green
+		{100, 100, 0, 0},
+		{100, 100, 100, 100}, // push
+		{50, 100, 300, 50},
+		{100, 100, 50, 50}, // half back
+		{0, 100, 400, 0},
 	}
 	for i, c := range cases {
-		if got := blueBack(c.had, c.sb, c.st, c.ret); got != c.want {
+		if got := blueBack(c.sb, c.st, c.ret); got != c.want {
 			t.Fatalf("case %d: got %d want %d", i, got, c.want)
 		}
 	}
@@ -559,7 +558,7 @@ func TestWallet(t *testing.T) {
 	a.bal += 300
 	g.spinning = false
 	a.account()
-	if a.blue != 600 || a.green() != 100 || a.bal != 700 {
+	if a.blue != 500 || a.green() != 200 || a.bal != 700 {
 		t.Fatalf("after win: blue %d green %d bal %d", a.blue, a.green(), a.bal)
 	}
 }

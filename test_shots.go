@@ -103,7 +103,7 @@ func setupTest(a *App) {
 			fl, _ := os.Create("/tmp/shots/" + f[1] + ".png")
 			png.Encode(fl, img)
 			fl.Close()
-			fmt.Println("shot", f[1], "bal", a.bal)
+			fmt.Println("shot", f[1], "bal", a.bal, "blue", a.blue, "green", a.green(), "idle", a.scene.Idle(), "busy", a.busy(), "rs", a.rsb, a.rsg, a.rret)
 		}
 	}
 }

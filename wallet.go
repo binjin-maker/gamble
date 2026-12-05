@@ -3,10 +3,7 @@ package main
 // Two kinds of money share your table balance (a.bal):
 //   blue  = starting money. Handed out when you're broke, can't be spent in the shop.
 //   green = real buckaroos (a.bal - a.blue). The only thing the shop takes.
-// Bets use blue first. When a round you staked with blue wins, half of that profit
-// is paid out as green (all of it once you're under 250 blue).
-
-const blueKeepAll = 250
+// Bets use blue first. Blue only ever comes back as itself: all profit is paid in green.
 
 func (a *App) green() int64 { return a.bal - a.blue }
 
@@ -30,7 +27,7 @@ func (a *App) settle() {
 	st, sb, ret := a.rsb+a.rsg, a.rsb, a.rret
 	a.rsb, a.rsg, a.rret = 0, 0, 0
 	if st > 0 {
-		a.blue += blueBack(a.blue+sb, sb, st, ret)
+		a.blue += blueBack(sb, st, ret)
 	}
 	if a.blue > a.bal {
 		a.blue = a.bal
@@ -41,17 +38,12 @@ func (a *App) settle() {
 }
 
 // blueBack: of `ret` returned on a stake of `st` (of which `sb` was blue), how much is blue.
-// had = blue you held going into the round.
-func blueBack(had, sb, st, ret int64) int64 {
-	if ret <= st {
-		return ret * sb / st // losses and pushes come back in the same mix they went in
+// Blue never grows: at best the blue stake comes back, every bit of profit is green.
+func blueBack(sb, st, ret int64) int64 {
+	if ret >= st {
+		return sb
 	}
-	profit := (ret - st) * sb / st // the part of the profit earned by blue chips
-	toGreen := profit / 2
-	if had < blueKeepAll {
-		toGreen = profit
-	}
-	return sb + profit - toGreen
+	return ret * sb / st
 }
 
 // account runs once a frame.
