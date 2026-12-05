@@ -533,6 +533,7 @@ func (g *Watattac) award(a *App, ws []int, best int) {
 	g.voided += g.pot - sh*int64(len(ws))
 	for _, i := range ws {
 		g.s[i].won = sh
+		a.potTo(640, 118, g.s[i].x, g.s[i].y+30, sh, g.s[i].me)
 		if g.s[i].me {
 			a.bal += sh
 		} else {
@@ -567,7 +568,7 @@ func (g *Watattac) award(a *App, ws []int, best int) {
 		g.msg, g.msgC = "Mabel and Duke split the pot"+how, rgb(255, 170, 170)
 	}
 	if me.won != me.in+me.fees {
-		a.outcome(me.won - me.in - me.fees)
+		a.outcomeS(me.won - me.in - me.fees)
 	}
 	for i := 1; i < 3; i++ {
 		s := g.s[i]
@@ -680,6 +681,7 @@ func (g *Watattac) Frame(a *App) {
 			stack = a.bal
 		}
 		plaque(s.x, s.y, w, fmtN(stack), s.name, s.me)
+		seatPile(s.x, s.y, w, stack)
 		tag, tagC := "", rgba(0, 0, 0, 190)
 		shown := s.me || (len(s.cs) > 0 && s.cs[0].f > 0.9)
 		if shown && g.mid != nil && len(s.cs) >= 2 {

@@ -297,6 +297,7 @@ func (g *Crazy8) finish(a *App, ws []int, stuck bool) {
 	g.voided += g.pot - sh*int64(len(ws))
 	for _, i := range ws {
 		g.s[i].won = sh
+		a.potTo(640, 112, g.s[i].x, g.s[i].y+30, sh, g.s[i].me)
 		if g.s[i].me {
 			a.bal += sh
 		} else {
@@ -323,7 +324,7 @@ func (g *Crazy8) finish(a *App, ws []int, stuck bool) {
 	default:
 		g.msg, g.msgC = pre+"Mabel and Duke split the pot", rgb(255, 170, 170)
 	}
-	a.outcome(me.won - g.ante)
+	a.outcomeS(me.won - g.ante)
 	for i := 1; i < 3; i++ {
 		if g.s[i].won > 0 {
 			g.speak(a, i, pick("I'm out!", "That's game.", "Read 'em and weep.", "Empty hand, full pockets."))
@@ -384,6 +385,7 @@ func (g *Crazy8) Frame(a *App) {
 			sprite(fmt.Sprint("turn|", 150.0), s.x-84, s.y-9, 168, 92, func() { rrectS(4, 4, 160, 84, 8, 4, cGold) })
 		}
 		plaque(s.x, s.y, 150, fmtN(s.stack), s.name, false)
+		seatPile(s.x, s.y, 150, s.stack)
 		if n > 0 {
 			pill(fmt.Sprint(n, " cards"), s.x, s.y+92, 16, rgba(0, 0, 0, 170), cWhite)
 		} else if s.won > 0 {
@@ -427,6 +429,7 @@ func (g *Crazy8) Frame(a *App) {
 		sprite(fmt.Sprint("turn|", 190.0), me.x-104, me.y-9, 208, 92, func() { rrectS(4, 4, 200, 84, 8, 4, cGold) })
 	}
 	plaque(me.x, me.y, 190, fmtN(a.bal), me.name, true)
+	seatPile(me.x, me.y, 190, a.bal)
 	if me.won > 0 && g.phase == 0 {
 		pill("Winner", me.x, hy, 18, rgba(150, 110, 0, 240), cWhite)
 	}

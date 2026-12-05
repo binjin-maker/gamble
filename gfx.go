@@ -1039,3 +1039,32 @@ func pileTop(x, y, r float64, amt, d int64) (float64, float64) {
 	}
 	return x, y
 }
+
+// seatPile is the stack of chips beside a name plate showing how much that player has.
+// It breaks the amount into smaller chips than strictly needed so a bigger stack looks bigger.
+func seatPile(x, y, w float64, amt int64) { seatPileR(x, y, w, amt, 11) }
+
+func seatPileR(x, y, w float64, amt int64, r float64) {
+	ds := []int64{100000, 10000, 5000, 1000, 500, 100, 25, 5, 1}
+	start := len(ds) - 1
+	for i, d := range ds {
+		if amt/d >= 4 {
+			start = i
+			break
+		}
+	}
+	var cols []pileCol
+	rem := amt
+	for _, d := range ds[start:] {
+		if n := int(rem / d); n > 0 && len(cols) < 3 {
+			cols = append(cols, pileCol{d, n})
+			rem -= int64(n) * d
+		}
+	}
+	for i, c := range cols {
+		cx := x - w/2 - r - 5 - float64(len(cols)-1-i)*(2*r+2)
+		for k := 0; k < c.n && k < 14; k++ {
+			chip(cx, y+60-float64(k)*r*0.26, r, c.d, false)
+		}
+	}
+}

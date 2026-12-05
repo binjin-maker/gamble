@@ -119,6 +119,7 @@ func drawBotRow(a *App, ss []*pSeat, turn int, thinking bool, note func(*pSeat) 
 			sprite(fmt.Sprint("turn|", 130.0), s.x-74, s.y-9, 148, 92, func() { rrectS(4, 4, 140, 84, 8, 4, cGold) })
 		}
 		plaque(s.x, s.y, 130, fmtN(s.stack), s.name, false)
+		seatPileR(s.x, s.y, 130, s.stack, 8)
 		if s.tag != "" {
 			pill(s.tag, s.x, s.y-40, 15, s.tagC, cWhite)
 		}

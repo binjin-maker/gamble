@@ -124,6 +124,18 @@ func (a *App) drawFlies() {
 	a.flies = keep
 }
 
+// potTo slides a pot's chips over to whoever won it.
+func (a *App) potTo(x0, y0, x1, y1 float64, amt int64, mine bool) {
+	i := 0
+	for _, c := range pileCols(amt) {
+		for k := 0; k < c.n && i < 12; k++ {
+			f := a.fly(c.d, x0+float64(i%4-2)*9, y0+float64(i%3)*4, x1, y1, 16, 13, 0.15+float64(i)*0.05, nil)
+			f.noFx = !mine
+			i++
+		}
+	}
+}
+
 func (a *App) setScene(s Scene) {
 	a.helpOpen, a.confirm = "", false
 	a.parts = nil

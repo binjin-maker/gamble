@@ -162,6 +162,11 @@ func (g *TCP) tAward(a *App, ws []int, shown bool) {
 	for _, i := range ws {
 		s := g.seats[i]
 		s.won, s.tagC = sh, rgba(150, 110, 0, 240)
+		if s.me {
+			a.potTo(640, 352, 1120, 44, sh, true)
+		} else {
+			a.potTo(640, 352, s.x, s.y+30, sh, false)
+		}
 		if !shown {
 			s.tag = "Winner"
 		}
@@ -200,7 +205,7 @@ func (g *TCP) tAward(a *App, ws []int, shown bool) {
 		g.msg, g.msgC = "Split pot", rgb(255, 170, 170)
 	}
 	if net != 0 {
-		a.outcome(net)
+		a.outcomeS(net)
 	}
 	g.pot, g.potV, g.phase, g.turn, g.twait = 0, 0, 0, -1, false
 }

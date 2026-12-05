@@ -2,6 +2,18 @@ package main
 
 import "fmt"
 
+// outcomeS is outcome() without the chips flying to your balance (pot games fly their own).
+func (a *App) outcomeS(net int64) {
+	switch {
+	case net >= 500:
+		sfx("bigwin")
+	case net > 0:
+		sfx("win")
+	case net < 0:
+		sfx("lose")
+	}
+}
+
 func (a *App) outcome(net int64) {
 	if net > 0 {
 		i := 0

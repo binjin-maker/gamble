@@ -194,6 +194,7 @@ func (g *BJPlus) cSettle(a *App) {
 	if best == 0 { // everyone busted: bets go back
 		for _, s := range g.s {
 			s.res, s.resC, s.result = "Bust", rgb(200, 60, 60), 0
+			a.potTo(640, 140, s.x, 490, s.bet, s.me)
 			if s.me {
 				a.bal += s.bet
 			} else {
@@ -214,6 +215,7 @@ func (g *BJPlus) cSettle(a *App) {
 				if w == i {
 					s.result += sh
 					s.res, s.resC = "Wins "+fmtN(sh), rgb(190, 140, 0)
+					a.potTo(640, 140, s.x, 490, sh, s.me)
 					if s.me {
 						a.bal += sh
 					} else {
@@ -233,7 +235,7 @@ func (g *BJPlus) cSettle(a *App) {
 		default:
 			g.msg, g.msgC = fmt.Sprintf("Pot split %d ways on %d", len(ws), best), rgb(255, 170, 170)
 		}
-		a.outcome(me.result)
+		a.outcomeS(me.result)
 	}
 	g.pot, g.potV, g.phase, g.turn = 0, 0, 0, -1
 }
@@ -551,6 +553,7 @@ func (g *BJPlus) Frame(a *App) {
 			}
 		}
 		plaque(s.x, 462, 150, fmtN(stack), s.name, s.me)
+		seatPile(s.x, 462, 150, stack)
 		if s.res != "" {
 			pill(s.res, s.x, 400, 19, s.resC, cWhite)
 		}

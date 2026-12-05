@@ -347,6 +347,11 @@ func (g *Draw5) award(a *App, ws []int, shown bool) {
 	for _, i := range ws {
 		s := g.seats[i]
 		s.won, s.tagC = sh, rgba(150, 110, 0, 240)
+		if s.me {
+			a.potTo(640, 352, 1120, 44, sh, true)
+		} else {
+			a.potTo(640, 352, s.x, s.y+30, sh, false)
+		}
 		if !shown {
 			s.tag = "Winner"
 		}
@@ -375,7 +380,7 @@ func (g *Draw5) award(a *App, ws []int, shown bool) {
 		g.msg, g.msgC = "Split pot"+hn, rgb(255, 170, 170)
 	}
 	if me.won != me.in {
-		a.outcome(me.won - me.in)
+		a.outcomeS(me.won - me.in)
 	}
 	g.pot, g.potV, g.phase, g.turn, g.wait = 0, 0, 0, -1, false
 }

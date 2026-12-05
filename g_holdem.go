@@ -231,6 +231,7 @@ func (g *Holdem) seek(a *App, from int) {
 		g.collect()
 		g.p[last].won = g.pot
 		g.give(a, last, g.pot)
+		a.potTo(640, 96, g.p[last].x, g.p[last].y+30, g.pot, last == 0)
 		g.msg, g.msgC = g.p[last].name+" wins "+fmtN(g.pot), cWhite
 		if last == 0 {
 			g.msg, g.msgC = "You win "+fmtN(g.pot)+"!", cGold
@@ -376,6 +377,7 @@ func (g *Holdem) showdown(a *App) {
 		for i, p := range g.p {
 			if p.won > 0 {
 				g.give(a, i, p.won)
+				a.potTo(640, 96, p.x, p.y+30, p.won, i == 0)
 			}
 			if p.won > g.p[topI].won {
 				topI = i
@@ -387,7 +389,7 @@ func (g *Holdem) showdown(a *App) {
 			net := w.won - w.total
 			if net > 0 {
 				g.msg, g.msgC = "You win "+fmtN(w.won)+" with "+hn+"!", cGold
-				a.outcome(net)
+				a.outcomeS(net)
 				g.react(a, 0, 1, "Nice hand.", "Lucky.", "Ugh.", "Well played.", "You had it?!")
 			} else {
 				g.msg, g.msgC = "You get "+fmtN(w.won)+" back with "+hn, cWhite
@@ -643,6 +645,7 @@ func (g *Holdem) Frame(a *App) {
 			sprite(fmt.Sprint("turn|", w), p.x-w/2-9, py-9, w+18, 92, func() { rrectS(4, 4, w+10, 84, 8, 4, cGold) })
 		}
 		plaque(p.x, py, w, fmtN(p.stack), p.name, me)
+		seatPile(p.x, py, w, p.stack)
 		if g.dealer == i && (g.stage >= 0 || len(g.board) > 0) {
 			dx := p.x + w/2 + 6
 			sprite("dbtn", dx-18, py+38, 36, 36, func() {
