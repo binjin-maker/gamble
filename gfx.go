@@ -284,8 +284,8 @@ func suitPathEx(suit int, cx, cy, size float64, withStem bool) *vector.Path {
 	case 3: // spades
 		heart(-1, func(y float64) float32 { return py(-y*0.78 - 0.11) })
 		p.MoveTo(px(0), py(0.02))
-		p.LineTo(px(0.13), py(0.27))
-		p.LineTo(px(-0.13), py(0.27))
+		p.LineTo(px(0.085), py(0.2))
+		p.LineTo(px(-0.085), py(0.2))
 		p.Close()
 		stem()
 	}
