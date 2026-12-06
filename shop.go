@@ -14,6 +14,8 @@ type Shop struct {
 func (s *Shop) Idle() bool { return true }
 
 func (s *Shop) Close(a *App) {
+	a.crateTake() // a crate still spinning pays out anyway
+	a.crate = nil
 	a.name = cleanName(a.name)
 	a.save()
 }
@@ -65,11 +67,11 @@ func (s *Shop) Frame(a *App) {
 		a.setScene(a.menu)
 		return
 	}
-	for i, n := range []string{"Card Skins", "Move Effects", "Upgrades"} {
-		x := 305 + float64(i)*230
+	for i, n := range []string{"Card Skins", "Move Effects", "Upgrades", "Augments"} {
+		x := 292 + float64(i)*196
 		if s.tab == i {
-			pill(n, x+105, 110, 24, cGold, cBlack)
-		} else if a.button(n, x, 88, 210, 44, true) {
+			pill(n, x+92, 110, 22, cGold, cBlack)
+		} else if a.button(n, x, 88, 184, 44, true) {
 			s.tab = i
 			a.parts = nil
 			s.init = false
@@ -87,6 +89,10 @@ func (s *Shop) Frame(a *App) {
 	}
 	if s.tab == 2 {
 		s.upgrades(a)
+		return
+	}
+	if s.tab == 3 {
+		s.augments(a)
 		return
 	}
 	if s.tab == 0 {

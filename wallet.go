@@ -29,6 +29,9 @@ func (a *App) settle() {
 	if st > 0 {
 		a.blue += blueBack(sb, st, ret)
 	}
+	if st > 0 && ret > st {
+		a.augWin(ret - st)
+	}
 	if a.blue > a.bal {
 		a.blue = a.bal
 	}

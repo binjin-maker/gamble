@@ -795,3 +795,43 @@ func (g *Watattac) Frame(a *App) {
 		g.raise(a, 0, by)
 	}
 }
+
+// ---- augment abilities ----
+
+func (g *Watattac) augTurn(a *App) bool {
+	return g.phase == 1 && g.turn == 0 && !g.waiting && !a.busy() && !g.s[0].folded
+}
+
+func (g *Watattac) augPulse(a *App) (n int64) {
+	for _, s := range g.s {
+		if amt := min(g.ante, s.stack); !s.me && !s.folded && amt > 0 {
+			s.stack -= amt
+			g.pot += amt
+			n += amt
+			a.fly(pileCols(amt)[0].d, s.x, s.y+30, 640, 118, 18, 16, 0, func() { g.potV += amt; sfx("chip") }).by(s.name, false)
+		}
+	}
+	return
+}
+
+func (g *Watattac) augFold(a *App, me bool) string {
+	if me {
+		g.fold(a, 0)
+		return "You"
+	}
+	var live []*wtSeat
+	for _, s := range g.s {
+		if !s.me && !s.folded {
+			live = append(live, s)
+		}
+	}
+	if len(live) == 0 {
+		return ""
+	}
+	s := live[rand.Intn(len(live))]
+	s.folded = true
+	for _, c := range s.cs {
+		c.dim = true
+	}
+	return s.name
+}

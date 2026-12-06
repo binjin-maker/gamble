@@ -64,6 +64,12 @@ type App struct {
 	broke    brokeState
 	luckLv   int
 	grace    int
+	aug      [4]int // rarity owned of each augment (0 = none)
+	slots    [2]int // augment fitted in each slot, -1 = empty
+	pulse    int    // pulse charges
+	goldN    int    // wins counted by the Gold augment
+	coinUsed bool
+	crate    *crateSpin
 	blue     int64 // starting money inside bal
 	lastBal  int64
 	rsb, rsg int64 // this round's stake: blue part, green part
@@ -288,7 +294,7 @@ func (a *App) Draw(screen *ebiten.Image) {
 	if !a.tableOpen(curTable) {
 		curTable = 0
 	}
-	luckChance = float64(luckLevels[a.luckLv].pct+skinLuck[a.skin]+fxLuck[a.fx])/100 + tbl().luck
+	luckChance = float64(luckLevels[a.luckLv].pct+skinLuck[a.skin]+fxLuck[a.fx]+a.augLuck())/100 + tbl().luck
 	a.runQueue()
 	feltBG()
 	tableDecor()
@@ -352,6 +358,9 @@ func (a *App) Draw(screen *ebiten.Image) {
 			applyUpdate()
 			a.updT = 0
 		}
+	}
+	if !modal {
+		a.augBar()
 	}
 	a.account()
 	what := "In the lobby"
@@ -473,7 +482,7 @@ func (a *App) barRaw(title string, showHome, hv, hs bool) {
 
 func main() {
 	initGfx()
-	a := &App{bal: 500, sound: true, last: time.Now(), seen: map[string]bool{}, owned: map[int]bool{0: true}, ownedFx: map[int]bool{0: true, 1: true}}
+	a := &App{bal: 500, sound: true, last: time.Now(), seen: map[string]bool{}, owned: map[int]bool{0: true}, ownedFx: map[int]bool{0: true, 1: true}, slots: [2]int{-1, -1}}
 	a.load()
 	a.lastBal = a.bal
 	if a.name == "" {

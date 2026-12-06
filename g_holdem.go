@@ -786,3 +786,45 @@ func (g *Holdem) Frame(a *App) {
 		g.do(a, 0, 2, g.raiseTo)
 	}
 }
+
+// ---- augment abilities ----
+
+func (g *Holdem) augTurn(a *App) bool {
+	return g.stage >= 0 && g.stage < 4 && g.turn == 0 && !g.waiting && !a.busy() && !g.p[0].folded
+}
+
+func (g *Holdem) augPulse(a *App) (n int64) {
+	for i, p := range g.p {
+		if amt := min(heBB, p.stack); i > 0 && !p.folded && amt > 0 {
+			p.stack -= amt
+			g.pot += amt
+			n += amt
+			a.fly(pileCols(amt)[0].d, p.x, p.y+30, 640, 96, 16, 18, float64(i)*0.08, func() { sfx("chip") }).by(p.name, false)
+		}
+	}
+	return
+}
+
+func (g *Holdem) augFold(a *App, me bool) string {
+	if me {
+		g.do(a, 0, 0, 0)
+		return "You"
+	}
+	var live []int
+	for i, p := range g.p {
+		if i > 0 && !p.folded {
+			live = append(live, i)
+		}
+	}
+	if len(live) == 0 {
+		return ""
+	}
+	i := live[rand.Intn(len(live))]
+	p := g.p[i]
+	p.folded, p.act = true, "Fold"
+	for _, c := range p.cs {
+		c.dim = true
+	}
+	g.speak(a, i, pick("What?!", "That coin is rigged.", "Fine. I fold."))
+	return p.name
+}

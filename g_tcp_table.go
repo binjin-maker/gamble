@@ -296,3 +296,45 @@ func (g *TCP) tableFrame(a *App) {
 }
 
 var _ = fmt.Sprint
+
+// ---- augment abilities ----
+
+func (g *TCP) augTurn(a *App) bool {
+	return len(g.seats) > 0 && g.phase == 1 && g.turn == 0 && !g.twait && !a.busy() && !g.seats[0].folded
+}
+
+func (g *TCP) augPulse(a *App) (n int64) {
+	for _, s := range g.seats {
+		if amt := min(g.ante, s.stack); !s.me && !s.folded && amt > 0 {
+			s.stack -= amt
+			g.pot += amt
+			n += amt
+			a.fly(pileCols(amt)[0].d, s.x, s.y+30, 640, 352, 18, 16, 0, func() { g.potV += amt; sfx("chip") }).by(s.name, false)
+		}
+	}
+	return
+}
+
+func (g *TCP) augFold(a *App, me bool) string {
+	if me {
+		g.tAct(a, 0, false)
+		return "You"
+	}
+	var live []*pSeat
+	for _, s := range g.seats {
+		if !s.me && !s.folded {
+			live = append(live, s)
+		}
+	}
+	if len(live) == 0 {
+		return ""
+	}
+	s := live[rand.Intn(len(live))]
+	s.folded = true
+	s.tag, s.tagC = "Fold", rgba(0, 0, 0, 190)
+	for _, c := range s.cs {
+		c.dim = true
+	}
+	s.speak(a, pick("What?!", "That coin is rigged.", "Fine. I fold."))
+	return s.name
+}

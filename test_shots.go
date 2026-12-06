@@ -75,6 +75,15 @@ func setupTest(a *App) {
 			a.down = false
 		case "table":
 			curTable = int(num(1))
+		case "aug": // aug <type> <rarity>: own it and fit it in the first free slot
+			t := int(num(1))
+			a.aug[t] = int(num(2))
+			for k, st := range a.slots {
+				if st < 0 {
+					a.slots[k] = t
+					break
+				}
+			}
 		case "own":
 			a.owned[int(num(1))] = true
 		case "skin":

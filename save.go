@@ -18,6 +18,10 @@ type saveData struct {
 	Blue    int64    `json:"starting"`
 	Name    string   `json:"name"`
 	Grace   int      `json:"grace"`
+	Aug     []int    `json:"aug"`
+	Slots   []int    `json:"slots"`
+	Pulse   int      `json:"pulse"`
+	GoldN   int      `json:"gold_n"`
 }
 
 func savePath() string {
@@ -60,6 +64,17 @@ func (a *App) load() {
 			a.name = s.Name
 			a.luckLv = max(0, min(s.Luck, len(luckLevels)-1))
 			a.grace = max(0, min(s.Grace, len(graceLevels)-1))
+			for i, r := range s.Aug {
+				if i < len(a.aug) && r >= 0 && r <= 5 {
+					a.aug[i] = r
+				}
+			}
+			for i, t := range s.Slots {
+				if i < 2 && t >= 0 && t < len(a.aug) && a.aug[t] > 0 && !(i == 1 && a.slots[0] == t) {
+					a.slots[i] = t
+				}
+			}
+			a.pulse, a.goldN = max(0, min(99, s.Pulse)), max(0, s.GoldN)
 		}
 	}
 	a.savedB, a.savedS, a.savedBl = a.bal, a.sound, a.blue
@@ -84,6 +99,6 @@ func (a *App) save() {
 	for k := range a.ownedFx {
 		ofx = append(ofx, k)
 	}
-	b, _ := json.Marshal(saveData{a.bal, a.sound, seen, a.skin, owned, a.fx, ofx, a.luckLv, a.blue, a.name, a.grace})
+	b, _ := json.Marshal(saveData{a.bal, a.sound, seen, a.skin, owned, a.fx, ofx, a.luckLv, a.blue, a.name, a.grace, a.aug[:], a.slots[:], a.pulse, a.goldN})
 	os.WriteFile(p, b, 0o644)
 }

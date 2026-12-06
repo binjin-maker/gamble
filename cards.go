@@ -212,6 +212,9 @@ func (v *vcard) draw(a *App) {
 		t = 0.5
 	}
 	drawCardS(v.skin, id, v.x, v.y-v.lift, v.sc, v.rot, xs, t)
+	if !v.house && xs > 0.6 { // your augments ride on your cards
+		a.cardAugs(v.x, v.y-v.lift, v.sc)
+	}
 }
 
 func drawAll(a *App, cs []*vcard) {

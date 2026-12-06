@@ -222,6 +222,7 @@ func (a *App) wipe() {
 	a.skin, a.fx, a.luckLv, a.grace = 0, 0, 0, 0
 	curSkin, curTable = 0, 0
 	a.owned = map[int]bool{0: true}
+	a.aug, a.slots, a.pulse, a.goldN, a.crate = [4]int{}, [2]int{-1, -1}, 0, 0, nil
 	a.ownedFx = map[int]bool{0: true, 1: true}
 	a.seen = map[string]bool{}
 	a.parts = nil

@@ -530,3 +530,45 @@ func (g *Draw5) Frame(a *App) {
 		g.act(a, 0, 2)
 	}
 }
+
+// ---- augment abilities ----
+
+func (g *Draw5) augTurn(a *App) bool {
+	return g.phase == 1 && g.turn == 0 && !g.wait && !a.busy() && g.stage != 1 && !g.seats[0].folded
+}
+
+func (g *Draw5) augPulse(a *App) (n int64) {
+	for _, s := range g.seats {
+		if amt := min(g.ante, s.stack); !s.me && !s.folded && amt > 0 {
+			s.stack -= amt
+			g.pot += amt
+			n += amt
+			a.fly(pileCols(amt)[0].d, s.x, s.y+30, 640, 352, 18, 16, 0, func() { g.potV += amt; sfx("chip") }).by(s.name, false)
+		}
+	}
+	return
+}
+
+func (g *Draw5) augFold(a *App, me bool) string {
+	if me {
+		g.act(a, 0, 0)
+		return "You"
+	}
+	var live []*pSeat
+	for _, s := range g.seats {
+		if !s.me && !s.folded {
+			live = append(live, s)
+		}
+	}
+	if len(live) == 0 {
+		return ""
+	}
+	s := live[rand.Intn(len(live))]
+	s.folded = true
+	s.tag, s.tagC = "Fold", rgba(0, 0, 0, 190)
+	for _, c := range s.cs {
+		c.dim = true
+	}
+	s.speak(a, pick("What?!", "That coin is rigged.", "Fine. I fold."))
+	return s.name
+}

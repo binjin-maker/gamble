@@ -704,3 +704,28 @@ func TestNetGames(t *testing.T) {
 		_ = pot0
 	}
 }
+
+func TestAugments(t *testing.T) {
+	a := newTestApp()
+	a.scene = &Menu{}
+	a.slots = [2]int{1, 2}
+	a.aug[1], a.aug[2] = 3, 2 // Epic Gold (every third win +25%), Rare Pulse (+2 a win)
+	for i := 0; i < 6; i++ {
+		a.augWin(1000)
+	}
+	if a.bal != 500+2*250 || a.pulse != 12 {
+		t.Fatalf("gold/pulse: bal %d pulse %d", a.bal, a.pulse)
+	}
+	a.slots = [2]int{0, 3}
+	a.aug[0], a.aug[3] = 5, 5
+	if a.augLuck() != 25 {
+		t.Fatalf("luck %d", a.augLuck())
+	}
+	n := map[int]int{}
+	for i := 0; i < 100000; i++ {
+		n[rollAug().r]++
+	}
+	if n[1] < 48000 || n[5] < 1000 || n[5] > 2100 || n[0] != 0 {
+		t.Fatalf("rarity odds off: %v", n)
+	}
+}
