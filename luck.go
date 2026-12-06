@@ -20,13 +20,26 @@ func (a *App) refill() int64 { return graceLevels[a.grace].refill }
 
 // luckyDraw deals the next card. With your Luck chance it peeks at one more and gives you
 // whichever is better for you right now; the other goes back into the deck.
+// luckTries is how many hidden re-draws you get this time. The first comes up with your luck
+// as its chance; from 50% luck a second can follow, at the same chance. It never passes two.
+func luckTries() int {
+	if rand.Float64() >= luckChance {
+		return 0
+	}
+	if luckChance >= 0.5 && rand.Float64() < luckChance {
+		return 2
+	}
+	return 1
+}
+
 func luckyDraw(d *Deck, score func(Card) float64) Card {
 	c := d.draw()
-	if len(d.c) > 0 && rand.Float64() < luckChance {
+	for k := luckTries(); k > 0 && len(d.c) > 0; k-- {
 		c2 := d.draw()
 		if score(c2) > score(c) {
 			c, c2 = c2, c
 		}
+		// the card you didn't get goes back into the deck somewhere
 		i := rand.Intn(len(d.c) + 1)
 		d.c = append(d.c, 0)
 		copy(d.c[i+1:], d.c[i:])
@@ -35,13 +48,10 @@ func luckyDraw(d *Deck, score func(Card) float64) Card {
 	return c
 }
 
-// lucky is the chance-game version: true when a losing result has earned one hidden re-roll.
-func lucky() bool { return rand.Float64() < luckChance }
-
 // luckyRand is luckyDraw for the games that deal from an endless deck.
 func luckyRand(score func(Card) float64) Card {
 	c := rand.Intn(52)
-	if rand.Float64() < luckChance {
+	for k := luckTries(); k > 0; k-- {
 		if c2 := rand.Intn(52); score(c2) > score(c) {
 			c = c2
 		}

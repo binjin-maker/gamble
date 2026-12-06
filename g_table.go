@@ -267,7 +267,7 @@ func (g *Roulette) Frame(a *App) {
 	}
 	if a.button("Spin", 900, 636, 220, 64, open && g.total() > 0) {
 		g.spinning, g.t0, g.res, g.msg, g.shown = true, a.now, rand.Intn(37), "", -1
-		if g.net(g.res) < 0 && lucky() {
+		for k := luckTries(); k > 0 && g.net(g.res) < 0; k-- {
 			if n := rand.Intn(37); g.net(n) > g.net(g.res) {
 				g.res = n
 			}
@@ -511,7 +511,7 @@ func (g *Craps) Frame(a *App) {
 	if a.button("Roll", 900, 636, 220, 64, open && g.total() > 0) {
 		g.rolling, g.t0, g.msg = true, a.now, ""
 		g.d = [2]int{1 + rand.Intn(6), 1 + rand.Intn(6)}
-		if g.net(g.d[0]+g.d[1]) < 0 && lucky() {
+		for k := luckTries(); k > 0 && g.net(g.d[0]+g.d[1]) < 0; k-- {
 			if d := [2]int{1 + rand.Intn(6), 1 + rand.Intn(6)}; g.net(d[0]+d[1]) > g.net(g.d[0]+g.d[1]) {
 				g.d = d
 			}
@@ -781,7 +781,7 @@ func (g *Keno) Frame(a *App) {
 			}
 			return
 		}
-		if kenoPay[picks][hitsOf(draw)] == 0 && lucky() {
+		for k := luckTries(); k > 0 && kenoPay[picks][hitsOf(draw)] == 0; k-- {
 			if d := rand.Perm(80)[:20]; kenoPay[picks][hitsOf(d)] > 0 {
 				draw = d
 			}
@@ -973,7 +973,7 @@ func (g *Slots) Frame(a *App) {
 			g.pos[r] = g.from[r]
 			g.to[r] = n*float64(2+r) + float64(rand.Intn(int(n)))
 		}
-		if g.mult(g.to) == 0 && lucky() {
+		for k := luckTries(); k > 0 && g.mult(g.to) == 0; k-- {
 			alt := g.to
 			for r := 0; r < 3; r++ {
 				n := float64(len(g.strip[r]))

@@ -743,3 +743,34 @@ func TestAugments(t *testing.T) {
 		}
 	}
 }
+
+func TestLuckTries(t *testing.T) {
+	old := luckChance
+	defer func() { luckChance = old }()
+	hit := func() float64 { // King showing, guessing Higher: only an Ace wins
+		n := 0
+		for i := 0; i < 200000; i++ {
+			if rankOf(luckyRand(func(c Card) float64 {
+				if rankOf(c) == 12 {
+					return 1
+				}
+				return 0
+			})) == 12 {
+				n++
+			}
+		}
+		return float64(n) / 200000
+	}
+	luckChance = 0.4
+	for i := 0; i < 5000; i++ {
+		if luckTries() > 1 {
+			t.Fatal("two re-draws below 50% luck")
+		}
+	}
+	luckChance = 0.99
+	h := hit()
+	t.Logf("King then Higher at 99%% luck hits %.1f%% of the time", h*100)
+	if h < 0.19 || h > 0.23 {
+		t.Fatalf("expected about 21%%, got %.3f", h)
+	}
+}
