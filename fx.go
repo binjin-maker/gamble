@@ -17,10 +17,12 @@ var effects = []Effect{
 	{"Rainbow", 2500}, {"Stardust", 4000}, {"Neon Bolt", 6000},
 	{"Frost", 8000}, {"Confetti", 10000}, {"Blue Flame", 12000}, {"Comet", 15000},
 	{"Galaxy", 25000}, {"Pure Gold Sparkles", 50000}, {"Diamond Dust", 150000},
+	{"Ruby Sparks", 500000}, {"Lava", 2000000}, {"Lightning", 5000000}, {"Aurora", 15000000},
+	{"Supernova", 50000000}, {"Event Horizon", 250000000}, {"Golden Rain", 1000000000},
 }
 
 // fxLuck: luck (percent) from the equipped move effect, same order as effects.
-var fxLuck = []int{0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 6, 8, 10}
+var fxLuck = []int{0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 6, 8, 10, 12, 14, 16, 18, 20, 22, 25}
 
 type part struct {
 	x, y, vx, vy float64
@@ -64,7 +66,7 @@ func (a *App) trailFx(fx int, x0, y0, x1, y1 float64) {
 	switch fx {
 	case 1, 4, 10:
 		n = int(d/4) + 1
-	case 12, 13:
+	case 12, 13, 14, 15, 17, 18, 20:
 		n = int(d/5) + 1
 	}
 	for i := 0; i < n; i++ {
@@ -141,6 +143,50 @@ func (a *App) trailFx(fx int, x0, y0, x1, y1 float64) {
 				h := hsv(rand.Float64())
 				p.c = rgb(128+h.R/2, 128+h.G/2, 128+h.B/2)
 			}
+		case 14: // Ruby Sparks: red stones and pink glints
+			p.x, p.y, p.vx, p.vy = x+rnd(20), y+rnd(20), rnd(80), rnd(80)-20
+			p.max, p.size, p.star, p.add = 0.7+rand.Float64()*0.7, 10+rand.Float64()*14, true, true
+			p.c = []col{rgb(255, 30, 70), rgb(255, 90, 120), rgb(255, 200, 215), rgb(200, 0, 40)}[rand.Intn(4)]
+		case 15: // Lava: molten drops that fall and cool
+			p.x, p.y, p.vx, p.vy = x+rnd(12), y+rnd(12), rnd(50), -30-rand.Float64()*60
+			p.max, p.size, p.grav, p.add = 0.8+rand.Float64()*0.7, 8+rand.Float64()*12, 380, true
+			p.c = []col{rgb(255, 60, 0), rgb(255, 130, 10), rgb(255, 220, 90), rgb(190, 20, 0)}[rand.Intn(4)]
+		case 16: // Lightning: hard white-blue flashes that jump sideways
+			p.x, p.y, p.vx, p.vy = x+rnd(46), y+rnd(46), rnd(260), rnd(260)
+			p.max, p.size, p.star, p.add = 0.12+rand.Float64()*0.2, 12+rand.Float64()*22, true, true
+			p.c = []col{cWhite, rgb(150, 200, 255), rgb(90, 140, 255)}[rand.Intn(3)]
+		case 17: // Aurora: wide soft curtains of green and violet
+			p.x, p.y, p.vx, p.vy = x+rnd(30), y+rnd(30), rnd(16), -20-rand.Float64()*40
+			p.max, p.size, p.add = 1.1+rand.Float64()*0.9, 22+rand.Float64()*26, true
+			p.c = []col{rgb(40, 230, 140), rgb(40, 200, 220), rgb(150, 90, 255), rgb(90, 255, 190)}[rand.Intn(4)]
+			p.c.A = 90
+		case 18: // Supernova: a white-hot core throwing a ring of sparks
+			ang, sp := rand.Float64()*2*math.Pi, 120+rand.Float64()*160
+			p.vx, p.vy = math.Cos(ang)*sp, math.Sin(ang)*sp
+			p.max, p.size, p.star, p.add = 0.5+rand.Float64()*0.6, 8+rand.Float64()*14, true, true
+			p.c = []col{cWhite, rgb(255, 240, 170), rgb(255, 150, 60), rgb(140, 190, 255)}[rand.Intn(4)]
+			if rand.Float64() < 0.25 {
+				p.vx, p.vy, p.star, p.size, p.max = 0, 0, false, 30, 0.25
+			}
+		case 19: // Event Horizon: darkness with a violet rim, falling inward
+			ang, r := rand.Float64()*2*math.Pi, 30+rand.Float64()*30
+			p.x, p.y = x+math.Cos(ang)*r, y+math.Sin(ang)*r
+			p.vx, p.vy = -math.Cos(ang)*r*1.6-math.Sin(ang)*60, -math.Sin(ang)*r*1.6+math.Cos(ang)*60
+			p.max, p.size = 0.55+rand.Float64()*0.3, 7+rand.Float64()*9
+			if rand.Float64() < 0.55 {
+				p.c = rgb(4, 2, 10)
+			} else {
+				p.star, p.add, p.c = true, true, []col{rgb(190, 130, 255), rgb(255, 170, 70), cWhite}[rand.Intn(3)]
+			}
+		case 20: // Golden Rain: coins and glitter pouring down
+			p.x, p.y, p.vx, p.vy = x+rnd(40), y+rnd(20), rnd(40), 40+rand.Float64()*120
+			p.max, p.grav, p.add = 0.9+rand.Float64()*0.8, 300, true
+			if rand.Float64() < 0.5 {
+				p.size, p.star = 12+rand.Float64()*16, true
+			} else {
+				p.size = 8 + rand.Float64()*8
+			}
+			p.c = []col{rgb(255, 214, 60), rgb(255, 244, 170), rgb(255, 180, 20), rgb(120, 255, 150)}[rand.Intn(4)]
 		}
 		p.life = p.max
 		a.parts = append(a.parts, p)

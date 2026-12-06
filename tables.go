@@ -26,7 +26,7 @@ var tables = []Table{
 		stack: 100000, blind: 2000, minBet: 1000, luck: 0.15, house: "Pure Gold",
 		games: []string{"Texas Hold'em", "Five Card Draw", "Three Card Poker", "Blackjack+", "Watattac", "Baccarat"},
 		in:    [3]float32{0.30, 0.06, 0.09}, out: [3]float32{0.04, 0.02, 0.03}, base: rgb(10, 5, 8)},
-	{name: "Billionaire's Table", blurb: "+20% luck  ·  billion-buckaroo stacks  ·  1,000,000 minimum", lock: "Own the Obsidian or Cosmic skin to sit at the Billionaire's Table",
+	{name: "Billionaire's Table", blurb: "+20% luck  ·  billion-buckaroo stacks  ·  1,000,000 minimum", lock: "Own the Obsidian, Cosmic or Singularity skin to sit at the Billionaire's Table",
 		stack: 1000000000, blind: 2000000, minBet: 1000000, luck: 0.20, house: "Cosmic",
 		games: []string{"Texas Hold'em", "Five Card Draw", "Three Card Poker", "Blackjack+", "Watattac", "Baccarat", "Hi-Lo"},
 		in:    [3]float32{0.13, 0.13, 0.19}, out: [3]float32{0.01, 0.01, 0.03}, base: rgb(3, 3, 8)},
@@ -69,7 +69,7 @@ func (t *Table) has(game string) bool {
 }
 
 func (a *App) tableOpen(i int) bool {
-	bil := a.owned[skinIdx("Obsidian")] || a.owned[skinIdx("Cosmic")]
+	bil := a.owned[skinIdx("Obsidian")] || a.owned[skinIdx("Cosmic")] || a.owned[skinIdx("Singularity")]
 	vip := bil || a.owned[skinIdx("Pure Gold")] || a.owned[skinIdx("Diamond")] || a.owned[skinIdx("Ruby")]
 	switch i {
 	case 3:
@@ -121,8 +121,10 @@ func rollSkin() int {
 			s = "Obsidian"
 		case r < 0.7:
 			s = "Ruby"
-		case r < 0.9:
+		case r < 0.88:
 			s = "Cosmic"
+		case r < 0.94:
+			s = "Singularity"
 		default:
 			s = "Diamond"
 		}
@@ -146,7 +148,7 @@ func rollFx(skin int) int {
 	case 1:
 		return pick("Stardust", "Neon Bolt", "Neon Bolt", "Frost", "Confetti", "Blue Flame", "Comet", "Rainbow")
 	case 3:
-		return pick("Diamond Dust", "Diamond Dust", "Galaxy", "Pure Gold Sparkles")
+		return pick("Supernova", "Aurora", "Lightning", "Ruby Sparks", "Lava", "Event Horizon", "Diamond Dust")
 	case 2:
 		if skins[skin].name == "Diamond" {
 			return pick("Diamond Dust", "Diamond Dust", "Galaxy")

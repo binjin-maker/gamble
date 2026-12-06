@@ -7,7 +7,7 @@ import (
 
 type Shop struct {
 	tab    int
-	px, py [16]float64
+	px, py [24]float64
 	init   bool
 }
 
@@ -22,36 +22,36 @@ const shopW = 230.0
 
 func shopPos(i int) (float64, float64) { return 43 + float64(i%5)*241, 150 + float64(i/5)*262 }
 
-func shopTile(key string, x, y, w float64, eq bool, name string) {
-	sprite(key, x-4, y-4, w+8, 262, func() {
-		rrect(4, 10, w, 248, 16, rgba(0, 0, 0, 80))
-		rrect(4, 4, w, 248, 16, rgb(12, 74, 30))
+func shopTile(key string, x, y, w, h float64, eq bool, name string) {
+	sprite(fmt.Sprint(key, h), x-4, y-4, w+8, h+14, func() {
+		rrect(4, 10, w, h, 16, rgba(0, 0, 0, 80))
+		rrect(4, 4, w, h, 16, rgb(12, 74, 30))
 		if eq {
-			rrectS(4, 4, w, 248, 16, 3.5, cGold)
+			rrectS(4, 4, w, h, 16, 3.5, cGold)
 		} else {
-			rrectS(4, 4, w, 248, 16, 2, rgba(255, 215, 80, 110))
+			rrectS(4, 4, w, h, 16, 2, rgba(255, 215, 80, 110))
 		}
 		sz := 23.0
 		if tw := txtW(name, sz); tw > w-16 {
 			sz *= (w - 16) / tw
 		}
-		otxtRaw(name, 4+w/2, 168, sz, cWhite, 0)
+		otxtRaw(name, 4+w/2, h-80, sz, cWhite, 0)
 	})
 }
 
 // shopBuy draws the Equipped / Equip / Buy control; returns 1 to equip, 2 when bought.
-func (a *App) shopBuy(x, y, w float64, own, eq bool, price int64) int {
+func (a *App) shopBuy(x, y, w, h float64, own, eq bool, price int64) int {
 	switch {
 	case eq:
-		pill("Equipped", x+w/2, y+218, 20, cGold, cBlack)
+		pill("Equipped", x+w/2, y+h-30, 20, cGold, cBlack)
 	case own:
 		bw := min(160, w-16)
-		if a.button("Equip", x+w/2-bw/2, y+196, bw, 44, true) {
+		if a.button("Equip", x+w/2-bw/2, y+h-52, bw, 44, true) {
 			return 1
 		}
 	default:
 		bw := min(200, w-16)
-		if a.button("Buy  "+fmtN(price), x+w/2-bw/2, y+196, bw, 44, a.green() >= price) {
+		if a.button("Buy  "+fmtN(price), x+w/2-bw/2, y+h-52, bw, 44, a.green() >= price) {
 			a.bal -= price
 			sfx("bigwin")
 			return 2
@@ -83,7 +83,7 @@ func (s *Shop) Frame(a *App) {
 		a.confirm, a.quitAsk, a.wipeAsk = true, false, true
 	}
 	if a.blue > 0 {
-		txt("The shop only takes green buckaroos. Blue starting money stays at the tables.", 640, 678, 16, rgb(150, 205, 255), 0)
+		txt("The shop only takes green buckaroos. Blue starting money stays at the tables.", 640, 707, 14, rgb(150, 205, 255), 0)
 	}
 	if s.tab == 2 {
 		s.upgrades(a)
@@ -95,7 +95,7 @@ func (s *Shop) Frame(a *App) {
 			const fw = 164.0
 			x, y := 36+float64(i%7)*174, 150+float64(i/7)*262
 			eq := a.skin == i
-			shopTile(fmt.Sprint("shop|", i, eq), x, y, fw, eq, k.name)
+			shopTile(fmt.Sprint("shop|", i, eq), x, y, fw, 248, eq, k.name)
 			drawCardS(i, 52, x+fw/2-38, y+90, 0.58, -0.12, 1, 1)
 			drawCardS(i, 37, x+fw/2, y+88, 0.58, 0, 1, 1)
 			drawCardS(i, 51, x+fw/2+38, y+90, 0.58, 0.12, 1, 1)
@@ -108,10 +108,10 @@ func (s *Shop) Frame(a *App) {
 				txt("Club", x+10, y+17, 14, rgb(255, 130, 225), -1)
 			case "Pure Gold", "Diamond", "Ruby":
 				txt("VIP", x+10, y+17, 14, rgb(255, 232, 150), -1)
-			case "Obsidian", "Cosmic":
+			case "Obsidian", "Cosmic", "Singularity":
 				txt("Billionaire", x+10, y+17, 14, rgb(170, 230, 255), -1)
 			}
-			if r := a.shopBuy(x, y, fw, a.owned[i], eq, k.price); r > 0 {
+			if r := a.shopBuy(x, y, fw, 248, a.owned[i], eq, k.price); r > 0 {
 				a.owned[i] = true
 				a.skin, curSkin = i, i
 				a.save()
@@ -124,12 +124,13 @@ func (s *Shop) Frame(a *App) {
 	}
 	for i, e := range effects {
 		// seven narrow tiles a row so every effect fits on one page
-		const fw = 164.0
-		x, y := 36+float64(i%7)*174, 150+float64(i/7)*262
+		// three shorter rows of seven
+		const fw, fh = 164.0, 178.0
+		x, y := 36+float64(i%7)*174, 142+float64(i/7)*186
 		eq := a.fx == i
-		shopTile(fmt.Sprint("shopfx|", i, eq), x, y, fw, eq, e.name)
+		shopTile(fmt.Sprint("shopfx|", i, eq), x, y, fw, fh, eq, e.name)
 		t := a.now*2.6 + float64(i)
-		cx, cy := x+fw/2+math.Cos(t)*52, y+84+math.Sin(t*2)*34
+		cx, cy := x+fw/2+math.Cos(t)*52, y+54+math.Sin(t*2)*20
 		// only move the trail's tail once the chip has travelled far enough to leave one
 		if !s.init {
 			s.px[i], s.py[i] = cx, cy
@@ -141,7 +142,7 @@ func (s *Shop) Frame(a *App) {
 		if fxLuck[i] > 0 {
 			txt(fmt.Sprintf("+%d%% luck", fxLuck[i]), x+fw-10, y+17, 15, cGold, 1)
 		}
-		if r := a.shopBuy(x, y, fw, a.ownedFx[i], eq, e.price); r > 0 {
+		if r := a.shopBuy(x, y, fw, fh, a.ownedFx[i], eq, e.price); r > 0 {
 			a.ownedFx[i] = true
 			a.fx = i
 			a.save()

@@ -328,12 +328,13 @@ var skins = []Skin{
 	{"Ruby", 2000000, rgb(112, 8, 30), rgb(84, 4, 20), rgb(255, 176, 196), rgb(255, 216, 96), rgb(150, 14, 42), rgb(92, 6, 24), rgb(255, 214, 90)},
 	{"Obsidian", 10000000, rgb(15, 15, 20), rgb(28, 28, 38), rgb(196, 80, 255), rgb(226, 232, 244), rgb(24, 24, 32), rgb(6, 6, 10), rgb(176, 182, 200)},
 	{"Cosmic", 100000000, rgb(16, 10, 48), rgb(30, 14, 70), rgb(255, 120, 205), rgb(120, 232, 255), rgb(20, 12, 60), rgb(8, 4, 26), rgb(255, 255, 255)},
+	{"Singularity", 1000000000, rgb(2, 2, 6), rgb(10, 8, 20), rgb(255, 170, 60), rgb(245, 245, 255), rgb(2, 2, 6), rgb(0, 0, 0), rgb(255, 255, 255)},
 }
 
 var curSkin int
 
 // skinLuck: the fancier the deck you play, the luckier you get (percent, same order as skins).
-var skinLuck = []int{0, 1, 2, 3, 5, 7, 9, 12, 16, 20, 22, 25, 30}
+var skinLuck = []int{0, 1, 2, 3, 5, 7, 9, 12, 16, 20, 22, 25, 30, 35}
 
 func flake(cx, cy, r, lw float64, c col) {
 	for i := 0; i < 6; i++ {
@@ -488,8 +489,18 @@ func renderCard(id int, k Skin) {
 		renderDiamond(id, k)
 		return
 	}
-	if k.name == "Cosmic" {
+	switch k.name {
+	case "Cosmic":
 		renderCosmic(id, k)
+		return
+	case "Ruby":
+		renderRuby(id, k)
+		return
+	case "Obsidian":
+		renderObsidian(id, k)
+		return
+	case "Singularity":
+		renderSingularity(id, k)
 		return
 	}
 	rrect(0, 0, CW, CH, 11, rgba(60, 60, 60, 200))
@@ -703,6 +714,190 @@ func renderCosmic(id int, k Skin) {
 	cardMask()
 }
 
+// skinGlow is the colour a gem deck glows at a given phase (false: this deck doesn't glow).
+func skinGlow(name string, ph float64) (col, bool) {
+	switch name {
+	case "Diamond", "Cosmic":
+		return hsv(ph), true
+	case "Ruby":
+		return rgb(255, 40, 80), true
+	case "Obsidian":
+		return rgb(255, 104, 24), true
+	case "Singularity":
+		return hsv(0.74 + 0.09*math.Sin(ph*7)), true
+	}
+	return col{}, false
+}
+
+// ell strokes part of an ellipse.
+func ell(cx, cy, rx, ry, a0, a1, w float64, c col) {
+	const n = 28
+	for i := 0; i < n; i++ {
+		t0, t1 := a0+(a1-a0)*float64(i)/n, a0+(a1-a0)*float64(i+1)/n
+		line(cx+math.Cos(t0)*rx, cy+math.Sin(t0)*ry, cx+math.Cos(t1)*rx, cy+math.Sin(t1)*ry, w, c)
+	}
+}
+
+// pips draws the rank and suit marks shared by the gem decks; the big pip gets a dark setting.
+func gemPips(id int, c, under, hi col) {
+	r, s := id%13, id/13
+	rs := rankStr[r]
+	if r == 8 {
+		txt(rs, 9.5, 27.5, 32, under, -1)
+		txt(rs, 8, 26, 32, c, -1)
+	} else {
+		txt(rs, 12.5, 27.5, 36, under, -1)
+		txt(rs, 11, 26, 36, c, -1)
+	}
+	fillP(suitPath(s, 23, 58, 21), c)
+	fillP(suitPath(s, 82, 29, 34), c)
+	fillP(suitPath(s, 55, 105, 81), under)
+	fillP(suitPath(s, 55, 104, 70), c)
+	fillP(suitPathEx(s, 52, 97, 42, false), hi)
+}
+
+// renderRuby: the card is a cut ruby in a gold setting.
+func renderRuby(id int, k Skin) {
+	gold := rgb(255, 214, 90)
+	rrect(0, 0, CW, CH, 11, gold)
+	rrect(1, 1, CW-2, CH-2, 10, rgb(150, 6, 30))
+	edge := [][2]float64{{0, 0}, {36, 0}, {74, 0}, {110, 0}, {110, 40}, {110, 77}, {110, 114}, {110, 154}, {74, 154}, {36, 154}, {0, 154}, {0, 114}, {0, 77}, {0, 40}}
+	tint := []col{rgb(206, 12, 44), rgb(118, 0, 24), rgb(236, 44, 74), rgb(94, 0, 20), rgb(178, 8, 36), rgb(255, 84, 112), rgb(140, 2, 30)}
+	for i := range edge {
+		p, q := edge[i], edge[(i+1)%len(edge)]
+		poly(tint[(i*3)%len(tint)], 55, 77, p[0], p[1], q[0], q[1])
+		line(55, 77, p[0], p[1], 0.8, rgba(255, 170, 190, 110))
+	}
+	// light caught in the stone
+	poly(rgba(255, 255, 255, 60), 12, 14, 40, 14, 22, 52, 8, 52)
+	poly(rgba(255, 255, 255, 36), 46, 14, 58, 14, 34, 62, 26, 62)
+	poly(rgba(255, 200, 210, 44), 98, 104, 104, 104, 92, 142, 80, 142)
+	rrectS(2.5, 2.5, CW-5, CH-5, 9, 3.2, gold)
+	rrectS(6.5, 6.5, CW-13, CH-13, 6, 1, rgba(255, 240, 190, 220))
+	for _, p := range [][2]float64{{4, 4}, {106, 4}, {4, 150}, {106, 150}} { // gold claws at the corners
+		circle(p[0], p[1], 6, gold)
+		circle(p[0], p[1], 3, rgb(255, 244, 190))
+	}
+	if id == 52 {
+		gem(55, 64, 72, rgb(255, 70, 100), rgb(255, 180, 195), rgb(150, 0, 34), rgb(255, 226, 230))
+		for _, p := range [][2]float64{{22, 26}, {88, 26}, {22, 128}, {88, 128}} {
+			star(p[0], p[1], 7, gold)
+		}
+		cardMask()
+		return
+	}
+	// a darker table so the pips stand out
+	poly(rgba(70, 0, 16, 190), 24, 18, 86, 18, 102, 42, 102, 114, 86, 138, 24, 138, 8, 114, 8, 42)
+	for _, p := range [][4]float64{{24, 18, 86, 18}, {86, 18, 102, 42}, {102, 114, 86, 138}, {86, 138, 24, 138}, {24, 138, 8, 114}, {8, 42, 24, 18}, {102, 42, 102, 114}, {8, 42, 8, 114}} {
+		line(p[0], p[1], p[2], p[3], 1, rgba(255, 150, 175, 220))
+	}
+	c, hi := col(gold), rgba(255, 250, 200, 170)
+	if s := id / 13; s == 1 || s == 2 {
+		c, hi = rgb(255, 232, 238), rgba(255, 150, 180, 150)
+	}
+	gemPips(id, c, rgb(50, 0, 12), hi)
+	star(94, 138, 5, gold)
+	star(16, 140, 4, gold)
+	cardMask()
+}
+
+// lavaCrack is a glowing vein through volcanic glass.
+func lavaCrack(pts ...float64) {
+	for _, st := range []struct {
+		w float64
+		c col
+	}{{6, rgba(255, 70, 0, 70)}, {2.6, rgb(255, 120, 20)}, {1, rgb(255, 236, 150)}} {
+		for i := 0; i+3 < len(pts); i += 2 {
+			line(pts[i], pts[i+1], pts[i+2], pts[i+3], st.w, st.c)
+		}
+	}
+}
+
+// renderObsidian: black volcanic glass, fractured, with lava still glowing in the cracks.
+func renderObsidian(id int, k Skin) {
+	rrect(0, 0, CW, CH, 11, rgb(120, 124, 140))
+	rrect(1, 1, CW-2, CH-2, 10, rgb(9, 9, 13))
+	// the big curved flakes glass breaks into
+	poly(rgb(26, 26, 36), 0, 0, 72, 0, 30, 62)
+	poly(rgb(15, 15, 21), 72, 0, 110, 0, 110, 52, 60, 42)
+	poly(rgb(20, 20, 29), 0, 62, 30, 62, 50, 154, 0, 154)
+	poly(rgb(30, 30, 42), 110, 52, 110, 154, 50, 154, 72, 92)
+	poly(rgb(12, 12, 17), 30, 62, 60, 42, 72, 92, 50, 154)
+	for _, p := range [][4]float64{{72, 0, 30, 62}, {30, 62, 50, 154}, {60, 42, 110, 52}, {72, 92, 110, 52}, {72, 92, 50, 154}, {30, 62, 60, 42}} {
+		line(p[0], p[1], p[2], p[3], 0.8, rgba(170, 176, 200, 70))
+	}
+	// glassy reflections
+	poly(rgba(255, 255, 255, 34), 8, 12, 34, 12, 16, 46, 6, 46)
+	poly(rgba(255, 255, 255, 20), 40, 12, 50, 12, 24, 58, 18, 58)
+	lavaCrack(0, 122, 20, 108, 34, 124, 56, 112, 76, 132, 96, 118, 110, 126)
+	lavaCrack(62, 0, 70, 18, 90, 26, 110, 14)
+	lavaCrack(34, 124, 30, 142, 40, 154)
+	rrectS(2.5, 2.5, CW-5, CH-5, 9, 2.8, rgb(186, 192, 210))
+	rrectS(6.5, 6.5, CW-13, CH-13, 6, 1, rgba(255, 120, 40, 190))
+	if id == 52 {
+		// a knapped blade in the middle
+		poly(rgb(196, 202, 220), 55, 26, 74, 70, 62, 124, 55, 132, 48, 124, 36, 70)
+		poly(rgb(18, 18, 26), 55, 32, 70, 70, 60, 120, 55, 126, 50, 120, 40, 70)
+		poly(rgb(44, 44, 60), 55, 32, 70, 70, 55, 80)
+		poly(rgb(30, 30, 42), 55, 80, 60, 120, 55, 126, 50, 120)
+		line(55, 32, 55, 126, 0.8, rgba(200, 206, 226, 160))
+		lavaCrack(40, 70, 55, 80, 70, 70)
+		cardMask()
+		return
+	}
+	c, hi := col(rgb(228, 234, 246)), rgba(255, 255, 255, 110)
+	if s := id / 13; s == 1 || s == 2 {
+		c, hi = rgb(255, 104, 34), rgba(255, 236, 150, 190)
+	}
+	gemPips(id, c, rgb(0, 0, 0), hi)
+	cardMask()
+}
+
+// hole draws a black hole and its glowing disk, tilted toward us.
+func hole(cx, cy, k float64) {
+	disk := func(a0, a1 float64) {
+		ell(cx, cy, 46*k, 13*k, a0, a1, 7*k, rgba(255, 110, 20, 110))
+		ell(cx, cy, 44*k, 12*k, a0, a1, 3.4*k, rgb(255, 170, 70))
+		ell(cx, cy, 41*k, 10.5*k, a0, a1, 1.3*k, rgb(255, 244, 210))
+	}
+	disk(math.Pi, 2*math.Pi) // the far side of the disk
+	// light bent over the top of the hole
+	ell(cx, cy-2*k, 22*k, 21*k, math.Pi, 2*math.Pi, 3*k, rgba(255, 140, 40, 150))
+	ell(cx, cy-2*k, 21*k, 20*k, math.Pi, 2*math.Pi, 1.2*k, rgb(255, 232, 190))
+	circle(cx, cy, 18*k, rgb(0, 0, 0))
+	ring(cx, cy, 18.5*k, 1.4*k, rgb(214, 196, 255))
+	disk(0, math.Pi) // the near side crosses in front
+}
+
+// renderSingularity: a black hole on every card.
+func renderSingularity(id int, k Skin) {
+	rrect(0, 0, CW, CH, 11, cWhite)
+	rrect(1, 1, CW-2, CH-2, 10, rgb(2, 2, 7))
+	cx, cy := 55.0, 80.0
+	// starlight smeared into arcs around the hole
+	seed := uint32(id*2654435761 + 99)
+	for i := 0; i < 30; i++ {
+		seed = seed*1664525 + 1013904223
+		a := float64(seed>>8%628) / 100
+		r := 30 + float64(seed>>20%52)
+		ell(cx, cy, r, r*1.25, a, a+0.1+18/r/3, 0.9, rgba(200, 210, 255, uint8(90+seed>>26)))
+	}
+	rrectS(2.5, 2.5, CW-5, CH-5, 9, 2.4, cWhite)
+	rrectS(6.5, 6.5, CW-13, CH-13, 6, 1, rgba(190, 150, 255, 220))
+	if id == 52 {
+		hole(cx, 74, 1)
+		cardMask()
+		return
+	}
+	hole(cx, 100, 0.9)
+	c, hi := col(rgb(246, 246, 255)), rgba(200, 180, 255, 150)
+	if s := id / 13; s == 1 || s == 2 {
+		c, hi = rgb(255, 176, 66), rgba(255, 244, 200, 170)
+	}
+	gemPips(id, c, rgb(0, 0, 0), hi)
+	cardMask()
+}
+
 func cardImg(skin, id int) *ebiten.Image {
 	if cardCacheS != S {
 		for _, im := range cardCache {
@@ -743,7 +938,12 @@ func drawCardS(skin, id int, cx, cy, sc, rot, xs float64, tint float64) {
 	sh := base(2, 4)
 	sh.ColorScale.Scale(0, 0, 0, 0.28)
 	scr.DrawImage(im, sh)
-	dia := skins[skin].name == "Diamond" || skins[skin].name == "Cosmic" // both glow
+	// the gem decks all glow, each in its own colour
+	_, dia := skinGlow(skins[skin].name, 0)
+	hsv := func(ph float64) col {
+		c, _ := skinGlow(skins[skin].name, ph)
+		return c
+	}
 	if dia && xs > 0.3 {
 		// a halo that drifts through the spectrum around every diamond card
 		h := hsv(iceClock*0.22 + cx*0.0008 + cy*0.0005)
@@ -788,6 +988,21 @@ func drawCardS(skin, id int, cx, cy, sc, rot, xs float64, tint float64) {
 		st := spriteImg("pstar", 32, 32, func() {
 			poly(cWhite, 16, 0, 19, 13, 32, 16, 19, 19, 16, 32, 13, 19, 0, 16, 13, 13)
 		})
+		if skins[skin].name == "Singularity" {
+			// points of light circling the card, bigger as they swing round the front
+			for q := 0; q < 6; q++ {
+				ang := iceClock*1.7 + float64(q)*math.Pi/3
+				o := &ebiten.DrawImageOptions{Filter: ebiten.FilterLinear, Blend: ebiten.BlendLighter}
+				o.GeoM.Translate(-sprPad-16*S, -sprPad-16*S)
+				f := (0.34 + 0.24*math.Sin(ang)) * sc
+				o.GeoM.Scale(f, f)
+				o.GeoM.Translate(math.Cos(ang)*66*S*sc*xs, (math.Sin(ang)*22+6)*S*sc)
+				o.GeoM.Rotate(rot)
+				o.GeoM.Translate(float64(X(cx)), float64(Y(cy)))
+				o.ColorScale.Scale(1, 0.82, 0.5, 1)
+				scr.DrawImage(st, o)
+			}
+		}
 		for i, p := range [][2]float64{{-38, -60}, {36, -40}, {-30, 10}, {40, 30}, {-12, 62}, {30, 66}, {2, -22}} {
 			tw := math.Sin(iceClock*3.1 + float64(i)*1.7 + cx*0.013)
 			if tw <= 0 {
