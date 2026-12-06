@@ -9,12 +9,23 @@ import (
 // Augments: parts you win from crates (sold in the Club only). Two can be fitted at once,
 // never two of the same kind. They show as small devices on your cards. Off at online tables.
 
-const cratePrice = 50000
+// crates: the dearer the crate, the better the odds; the top one has no Common or Rare at all
+type crateTier struct {
+	name  string
+	price int64
+	odds  []float64 // by rarity, index 1-5
+}
+
+var crates = []crateTier{
+	{"Standard", 50000, []float64{0, 0.50, 0.28, 0.14, 0.065, 0.015}},
+	{"Premium", 500000, []float64{0, 0.25, 0.35, 0.25, 0.11, 0.04}},
+	{"Elite", 5000000, []float64{0, 0.08, 0.27, 0.38, 0.20, 0.07}},
+	{"Royal", 50000000, []float64{0, 0, 0, 0.55, 0.32, 0.13}},
+}
 
 var augNames = []string{"Forecaster", "Gold", "Pulse", "Gambler's"}
 var rarNames = []string{"", "Common", "Rare", "Epic", "Legendary", "Mythic"}
 var rarCols = []col{{}, rgb(190, 190, 190), rgb(80, 160, 255), rgb(180, 90, 255), rgb(255, 170, 40), rgb(255, 70, 90)}
-var rarOdds = []float64{0, 0.50, 0.28, 0.14, 0.065, 0.015}
 
 var (
 	foreLuck  = []int{0, 2, 5, 8, 12, 15}
@@ -29,6 +40,7 @@ type augItem struct{ t, r int }
 
 type crateSpin struct {
 	items []augItem
+	price int64
 	t0    float64
 	done  bool
 }
@@ -180,14 +192,14 @@ func (a *App) cardAugs(x, y, sc float64) {
 	}
 }
 
-func rollAug() augItem {
-	r, x := 1, rand.Float64()
+func rollAug(odds []float64) augItem {
+	r, x := 3, rand.Float64()
 	for i := 5; i >= 1; i-- {
-		if x < rarOdds[i] {
+		if x < odds[i] {
 			r = i
 			break
 		}
-		x -= rarOdds[i]
+		x -= odds[i]
 	}
 	return augItem{rand.Intn(len(augNames)), r}
 }
@@ -206,7 +218,7 @@ func (a *App) crateTake() {
 		a.say("You got the " + name + " Augment!")
 		sfx("bigwin")
 	} else {
-		back := int64(cratePrice / 4)
+		back := c.price / 4
 		a.bal += back
 		a.say(name + " - you already have one as good. Sold for " + fmtN(back))
 	}
@@ -244,22 +256,35 @@ func (s *Shop) augments(a *App) {
 		}
 	} else {
 		otxt("Augment Crates", 640, 176, 34, cGold, 0)
-		txt("Every crate holds one augment part. Rarer parts are stronger.", 640, 214, 17, rgba(255, 255, 255, 190), 0)
-		txt("Common 50%  ·  Rare 28%  ·  Epic 14%  ·  Legendary 6.5%  ·  Mythic 1.5%", 640, 240, 15, rgba(255, 255, 255, 150), 0)
+		txt("Every crate holds one augment part. Rarer parts are stronger, and dearer crates have better odds.", 640, 214, 17, rgba(255, 255, 255, 190), 0)
+		txt("A part no better than the one you have is sold back for a quarter of the crate's price.", 640, 240, 15, rgba(255, 255, 255, 150), 0)
 	}
 	spinning := a.crate != nil && !a.crate.done
-	if curTable == 1 {
-		if a.button("Open a crate  ·  "+fmtN(cratePrice), 480, 290, 320, 50, !spinning && a.green() >= cratePrice) {
-			a.bal -= cratePrice
-			c := &crateSpin{t0: a.now}
-			for i := 0; i < 44; i++ {
-				c.items = append(c.items, rollAug())
+	for i, ct := range crates {
+		x := 79 + float64(i)*284
+		if curTable == 1 {
+			if a.button(ct.name+"  ·  "+fmtN(ct.price), x, 280, 270, 44, !spinning && a.green() >= ct.price) {
+				a.bal -= ct.price
+				c := &crateSpin{t0: a.now, price: ct.price}
+				for k := 0; k < 44; k++ {
+					c.items = append(c.items, rollAug(ct.odds))
+				}
+				a.crate = c
+				sfx("chip")
 			}
-			a.crate = c
-			sfx("chip")
+		} else {
+			txt(ct.name+"  ·  "+fmtN(ct.price), x+135, 302, 19, rgba(255, 255, 255, 130), 0)
 		}
-	} else {
-		txt("Crates are only sold in the Club. Walk in through the Club to buy one.", 640, 314, 18, rgb(255, 130, 225), 0)
+		// the odds, rarity by rarity
+		ox := x + 135 - 118
+		for r := 1; r <= 5; r++ {
+			if ct.odds[r] > 0 {
+				txt(fmt.Sprintf("%s %g%%", rarNames[r][:1], math.Round(ct.odds[r]*1000)/10), ox+float64(r-1)*59, 336, 13, rarCols[r], 0)
+			}
+		}
+	}
+	if curTable != 1 {
+		txt("Crates are only sold in the Club. Walk in through the Club to buy one.", 640, 268, 16, rgb(255, 130, 225), 0)
 	}
 	used := 0
 	for _, t := range a.slots {
@@ -267,7 +292,7 @@ func (s *Shop) augments(a *App) {
 			used++
 		}
 	}
-	txt(fmt.Sprintf("Fitted %d / 2   ·   they show on your cards   ·   augments are off at online tables", used), 640, 362, 15, rgba(255, 255, 255, 170), 0)
+	txt(fmt.Sprintf("Fitted %d / 2   ·   they show on your cards   ·   augments are off at online tables", used), 640, 364, 15, rgba(255, 255, 255, 170), 0)
 	for t := range augNames {
 		y := 384 + float64(t)*78
 		r := a.aug[t]

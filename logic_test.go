@@ -723,9 +723,23 @@ func TestAugments(t *testing.T) {
 	}
 	n := map[int]int{}
 	for i := 0; i < 100000; i++ {
-		n[rollAug().r]++
+		n[rollAug(crates[0].odds).r]++
 	}
 	if n[1] < 48000 || n[5] < 1000 || n[5] > 2100 || n[0] != 0 {
 		t.Fatalf("rarity odds off: %v", n)
+	}
+	for i := 0; i < 20000; i++ { // the top crate never gives Common or Rare
+		if r := rollAug(crates[3].odds).r; r < 3 {
+			t.Fatalf("royal crate gave rarity %d", r)
+		}
+	}
+	for _, c := range crates {
+		sum := 0.0
+		for _, o := range c.odds {
+			sum += o
+		}
+		if sum < 0.999 || sum > 1.001 {
+			t.Fatalf("%s odds add up to %v", c.name, sum)
+		}
 	}
 }
