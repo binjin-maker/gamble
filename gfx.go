@@ -1085,7 +1085,11 @@ func plaque(x, y, w float64, amount string, name string, you bool) {
 func plaqueRaw(x, y, w float64, amount string, name string, you bool) {
 	rrect(x-w/2, y, w, 40, 4, rgb(120, 0, 0))
 	rect(x-w/2+3, y+3, w-6, 34, rgb(165, 8, 8))
-	otxtRaw(amount, x, y+19, 25, cWhite, 0)
+	asz := 25.0
+	if tw := txtW(amount, asz); tw > w-12 {
+		asz *= (w - 12) / tw
+	}
+	otxtRaw(amount, x, y+19, asz, cWhite, 0)
 	nw := w * 0.72
 	bg, fg := rgb(215, 215, 215), rgb(40, 40, 40)
 	if you {
@@ -1093,7 +1097,12 @@ func plaqueRaw(x, y, w float64, amount string, name string, you bool) {
 	}
 	rrect(x-nw/2, y+40, nw, 34, 3, rgb(60, 60, 60))
 	rect(x-nw/2+3, y+42, nw-6, 29, bg)
-	txt(name, x, y+56, 22, fg, 0)
+	// long names shrink to fit the plate
+	sz := 22.0
+	if tw := txtW(name, sz); tw > nw-14 {
+		sz *= (nw - 14) / tw
+	}
+	txt(name, x, y+56, sz, fg, 0)
 }
 
 func banner(s string, y, size float64, c color.Color) {

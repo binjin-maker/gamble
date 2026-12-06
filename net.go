@@ -1079,7 +1079,7 @@ func (s *Net) frameTable(a *App) {
 					q = 2
 				}
 			}
-			sprite(fmt.Sprint("sig|", q), x-w/2+2, y+48, 16, 18, func() {
+			sprite(fmt.Sprint("sig|", q), x-w*0.36-19, y+48, 16, 18, func() {
 				c := []col{rgb(0, 0, 0), rgb(235, 70, 60), rgb(250, 200, 60), rgb(90, 220, 110)}[q]
 				for k := 0; k < 3; k++ {
 					bc := c
