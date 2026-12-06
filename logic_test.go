@@ -770,7 +770,13 @@ func TestLuckTries(t *testing.T) {
 	luckChance = 0.99
 	h := hit()
 	t.Logf("King then Higher at 99%% luck hits %.1f%% of the time", h*100)
-	if h < 0.19 || h > 0.23 {
-		t.Fatalf("expected about 21%%, got %.3f", h)
+	if h < 0.25 || h > 0.29 { // four tries at 4-in-52
+		t.Fatalf("expected about 27%%, got %.3f", h)
+	}
+	luckChance = 0.6
+	for i := 0; i < 5000; i++ {
+		if luckTries() > 2 {
+			t.Fatal("three re-draws below 75% luck")
+		}
 	}
 }

@@ -20,16 +20,20 @@ func (a *App) refill() int64 { return graceLevels[a.grace].refill }
 
 // luckyDraw deals the next card. With your Luck chance it peeks at one more and gives you
 // whichever is better for you right now; the other goes back into the deck.
-// luckTries is how many hidden re-draws you get this time. The first comes up with your luck
-// as its chance; from 50% luck a second can follow, at the same chance. It never passes two.
+// luckTries is how many hidden re-draws you get this time. Each one comes up with your luck
+// as its chance, one after another: up to one below 50% luck, two from 50%, three from 75%.
 func luckTries() int {
-	if rand.Float64() >= luckChance {
-		return 0
+	most := 1
+	if luckChance >= 0.75 {
+		most = 3
+	} else if luckChance >= 0.5 {
+		most = 2
 	}
-	if luckChance >= 0.5 && rand.Float64() < luckChance {
-		return 2
+	n := 0
+	for n < most && rand.Float64() < luckChance {
+		n++
 	}
-	return 1
+	return n
 }
 
 func luckyDraw(d *Deck, score func(Card) float64) Card {
