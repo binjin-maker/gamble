@@ -21,15 +21,16 @@ var netStart = time.Now()
 func netNow() float64 { return time.Since(netStart).Seconds() }
 
 type srvInfo struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-	Game string `json:"game"`
-	Info string `json:"info"`
-	Fee  int64  `json:"fee"`
-	N    int    `json:"n"`
-	Max  int    `json:"max"`
-	Q    int    `json:"q"`
-	TS   int64  `json:"ts"`
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Title string `json:"title,omitempty"` // the host's own name for the table
+	Game  string `json:"game"`
+	Info  string `json:"info"`
+	Fee   int64  `json:"fee"`
+	N     int    `json:"n"`
+	Max   int    `json:"max"`
+	Q     int    `json:"q"`
+	TS    int64  `json:"ts"`
 }
 
 type nIn struct {
@@ -147,6 +148,17 @@ type nHost struct {
 	botP           *nPlayer
 	botT           float64
 	lastPub, lastL float64
+}
+
+// label is what the table is called in the list.
+func (i srvInfo) label() string {
+	if t := strings.TrimSpace(i.Title); t != "" {
+		if len(t) > 22 {
+			t = t[:22]
+		}
+		return t
+	}
+	return i.Name + "'s table"
 }
 
 func (h *nHost) find(id string) *nPlayer {
@@ -423,6 +435,7 @@ type Net struct {
 	botsN    int
 	upT      float64 // when the table list started loading
 	hostName string
+	tname    string // table name being typed by the host
 
 	setOpen bool              // host settings panel
 	bub     map[string]string // chat bubbles over seats
@@ -469,7 +482,7 @@ func (s *Net) status() string {
 	case s.host != nil:
 		return fmt.Sprintf("Multiplayer: hosting %s (%d at the table)", s.host.info.Game, len(s.host.seats))
 	case s.view != nil:
-		return "Multiplayer: " + s.view.Game + " at " + s.hostName + "'s table"
+		return "Multiplayer: " + s.view.Game + " at " + s.hostName
 	}
 	return "Multiplayer: joining a table"
 }
@@ -534,7 +547,7 @@ func (s *Net) open(a *App) {
 	s.host = &nHost{bots: s.botsN}
 	s.host.config(def, s.stI)
 	_ = st
-	s.host.info = srvInfo{ID: s.sid, Name: s.me.name, Game: def.name, Fee: netFees[s.feeI], Max: min(s.seats, def.maxP)}
+	s.host.info = srvInfo{ID: s.sid, Name: s.me.name, Title: strings.TrimSpace(s.tname), Game: def.name, Fee: netFees[s.feeI], Max: min(s.seats, def.maxP)}
 	s.host.game = s.host.mk()
 	s.host.add(s.me, netNow())
 	s.mode = 2
@@ -553,7 +566,7 @@ func (s *Net) resetTable() {
 
 func (s *Net) join(a *App, id string) {
 	s.sid, s.mode, s.host = id, 2, nil
-	s.hostName = s.list[id].Name
+	s.hostName = s.list[id].label()
 	s.resetTable()
 	s.synced = a.bal
 	s.mq.Sub(s.topic("out"))
@@ -853,10 +866,14 @@ func (s *Net) frameBrowse(a *App) {
 			break
 		}
 		y := 190 + float64(i)*68
-		sprite(fmt.Sprint("nrow|", inf.Name, inf.Game, inf.Info, inf.N, inf.Max, inf.Q, inf.Fee), 150, y, 980, 62, func() {
+		sprite(fmt.Sprint("nrow|", inf.label(), inf.Game, inf.Info, inf.N, inf.Max, inf.Q, inf.Fee), 150, y, 980, 62, func() {
 			rrect(0, 0, 980, 58, 12, rgba(0, 0, 0, 110))
 			rrectS(0, 0, 980, 58, 12, 1.5, rgba(255, 215, 80, 110))
-			otxtRaw(inf.Name+"'s table", 22, 29, 24, cWhite, -1)
+			tsz := 24.0
+			if w := txtW(inf.label(), tsz); w > 290 {
+				tsz *= 290 / w
+			}
+			otxtRaw(inf.label(), 22, 29, tsz, cWhite, -1)
 			who := fmt.Sprintf("%d/%d seated", inf.N, inf.Max)
 			if inf.Q > 0 {
 				who += fmt.Sprintf(", %d waiting", inf.Q)
@@ -899,25 +916,28 @@ func (a *App) stepper(label, val string, y float64, canDn, canUp bool) int {
 
 // settingsRows draws the table options; shared by the setup screen and the host's panel.
 func (s *Net) settingsRows(a *App, y float64) {
+	txt("Table name", 440, y+20, 22, rgba(255, 255, 255, 200), 1)
+	a.field(&s.tname, 516, y, 330, 40, 22, cleanName(a.name)+"'s table")
+	y += 48
 	def := netGames[s.gameI]
 	s.gameI = (s.gameI + a.stepper("Game", def.name, y, true, true) + len(netGames)) % len(netGames)
 	def = netGames[s.gameI]
 	s.stI = max(0, min(len(def.stakes)-1, s.stI))
-	s.stI += a.stepper(def.word, fmtN(def.stakes[s.stI]), y+56, s.stI > 0, s.stI < len(def.stakes)-1)
+	s.stI += a.stepper(def.word, fmtN(def.stakes[s.stI]), y+50, s.stI > 0, s.stI < len(def.stakes)-1)
 	s.seats = max(2, min(def.maxP, s.seats))
-	s.seats += a.stepper("Seats", fmt.Sprint(s.seats), y+112, s.seats > 2, s.seats < def.maxP)
-	s.feeI += a.stepper("Entrance fee", fmtN(netFees[s.feeI]), y+168, s.feeI > 0, s.feeI < len(netFees)-1)
+	s.seats += a.stepper("Seats", fmt.Sprint(s.seats), y+100, s.seats > 2, s.seats < def.maxP)
+	s.feeI += a.stepper("Entrance fee", fmtN(netFees[s.feeI]), y+150, s.feeI > 0, s.feeI < len(netFees)-1)
 	bl := "None"
 	if s.botsN > 0 {
 		bl = fmt.Sprintf("Up to %d fill empty seats", s.botsN)
 	}
-	s.botsN += a.stepper("Bots", bl, y+224, s.botsN > 0, s.botsN < 4)
+	s.botsN += a.stepper("Bots", bl, y+200, s.botsN > 0, s.botsN < 4)
 }
 
 func (s *Net) frameSetup(a *App) {
 	otxt("Host a Table", 640, 124, 40, cGold, 0)
-	s.settingsRows(a, 166)
-	txt("The fee is paid to you by everyone who joins. Extra players wait in line and rotate in each round; you always keep your seat.", 640, 472, 16, rgba(255, 255, 255, 170), 0)
+	s.settingsRows(a, 158)
+	txt("The fee is paid to you by everyone who joins. Extra players wait in line and rotate in each round; you always keep your seat.", 640, 476, 16, rgba(255, 255, 255, 170), 0)
 	txt("Bots keep the table busy and give up their seat when a real player wants it. Chips are everyone's own balance.", 640, 496, 16, rgba(255, 255, 255, 170), 0)
 	txt("Luck and upgrades don't work at online tables. You can change all of this later from Table settings.", 640, 520, 16, rgba(255, 255, 255, 170), 0)
 	if a.button("Back", 400, 628, 180, 64, true) {
@@ -932,6 +952,7 @@ func (s *Net) frameSetup(a *App) {
 func (s *Net) applySettings() {
 	h, def := s.host, netGames[s.gameI]
 	stI, st, seats, fee, bots := s.stI, def.stakes[s.stI], min(s.seats, def.maxP), netFees[s.feeI], s.botsN
+	h.info.Title, h.lastL = strings.TrimSpace(s.tname), 0 // a new name can go out straight away
 	h.pend = func() {
 		h.config(def, stI)
 		h.info.Game, h.info.Max, h.info.Fee, h.bots = def.name, seats, fee, bots
@@ -948,14 +969,14 @@ func (s *Net) frameSettings(a *App) {
 		rrectS(1, 1, 798, 608, 15, 2, cGold)
 	})
 	otxt("Table settings", 640, 126, 30, cGold, 0)
-	s.settingsRows(a, 156)
-	txt("Changes and removals take effect when the current hand is over.", 640, 450, 15, rgba(255, 255, 255, 170), 0)
+	s.settingsRows(a, 150)
+	txt("Changes and removals take effect when the current hand is over.", 640, 456, 15, rgba(255, 255, 255, 170), 0)
 	i := 0
 	for _, p := range append(append([]*nPlayer{}, h.seats...), h.queue...) {
 		if p.local || i >= 5 {
 			continue
 		}
-		y := 468 + float64(i)*34
+		y := 472 + float64(i)*34
 		tag := ""
 		if p.bot {
 			tag = "  (bot)"
