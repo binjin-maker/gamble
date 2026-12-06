@@ -1,6 +1,9 @@
 package main
 
-import "math/rand"
+import (
+	"math"
+	"math/rand"
+)
 
 // Tables are the rooms of the casino. Each has its own crowd, stakes, look and set of games.
 type Table struct {
@@ -30,6 +33,10 @@ var tables = []Table{
 		stack: 1000000000, blind: 2000000, minBet: 1000000, luck: 0.20, house: "Cosmic",
 		games: []string{"Texas Hold'em", "Five Card Draw", "Three Card Poker", "Blackjack+", "Watattac", "Baccarat", "Hi-Lo"},
 		in:    [3]float32{0.13, 0.13, 0.19}, out: [3]float32{0.01, 0.01, 0.03}, base: rgb(3, 3, 8)},
+	{name: "Trillionaire's Table", blurb: "+25% luck  ·  trillion-buckaroo stacks  ·  1,000,000,000 minimum", lock: "Own the Phantom, Solar or Infinity skin to sit at the Trillionaire's Table",
+		stack: 1000000000000, blind: 2000000000, minBet: 1000000000, luck: 0.25, house: "Infinity",
+		games: []string{"Texas Hold'em", "Five Card Draw", "Three Card Poker", "Blackjack+", "Watattac", "Baccarat", "Hi-Lo"},
+		in:    [3]float32{0.04, 0.22, 0.20}, out: [3]float32{0.0, 0.03, 0.04}, base: rgb(0, 8, 10)},
 }
 
 var curTable int
@@ -69,7 +76,14 @@ func (t *Table) has(game string) bool {
 }
 
 func (a *App) tableOpen(i int) bool {
-	bil := a.owned[skinIdx("Obsidian")] || a.owned[skinIdx("Cosmic")] || a.owned[skinIdx("Singularity")]
+	tri := a.owned[skinIdx("Phantom")] || a.owned[skinIdx("Solar")] || a.owned[skinIdx("Infinity")]
+	bil := tri
+	for i, k := range skins { // any deck from Obsidian up
+		bil = bil || (k.price >= 10000000 && a.owned[i])
+	}
+	if i == 4 {
+		return tri
+	}
 	vip := bil || a.owned[skinIdx("Pure Gold")] || a.owned[skinIdx("Diamond")] || a.owned[skinIdx("Ruby")]
 	switch i {
 	case 3:
@@ -115,6 +129,8 @@ func rollSkin() int {
 		if r < 0.3 {
 			s = "Diamond"
 		}
+	case 4:
+		s = []string{"Aurora", "Phantom", "Phantom", "Solar", "Solar", "Infinity", "Circuit", "Inferno"}[rand.Intn(8)]
 	case 3:
 		switch {
 		case r < 0.4:
@@ -147,6 +163,8 @@ func rollFx(skin int) int {
 	switch curTable {
 	case 1:
 		return pick("Stardust", "Neon Bolt", "Neon Bolt", "Frost", "Confetti", "Blue Flame", "Comet", "Rainbow")
+	case 4:
+		return pick("Plasma", "Blizzard", "Dragon Fire", "Starfall", "Void Rift", "Rainbow Storm", "Big Bang")
 	case 3:
 		return pick("Supernova", "Aurora", "Lightning", "Ruby Sparks", "Lava", "Event Horizon", "Diamond Dust")
 	case 2:
@@ -239,6 +257,24 @@ func tableDecor() {
 				line(0, y, 1280, y, 7, rgba(255, 60, 210, 50))
 				line(0, y, 1280, y, 2.5, rgb(255, 120, 225))
 				line(0, y+5, 1280, y+5, 1.5, rgba(70, 232, 255, 200))
+			}
+		})
+	case 4:
+		spriteAbs("decor4", 0, 0, 1280, 720, func() {
+			// northern lights behind a triple gold frame
+			for l, c := range []col{rgb(40, 240, 150), rgb(60, 200, 255), rgb(170, 100, 255)} {
+				for x := 0.0; x < 1280; x += 4 {
+					y := 150 + float64(l)*150 + math.Sin(x*0.008+float64(l)*2)*60
+					line(x, y, x, y+170, 4.4, rgba(c.R, c.G, c.B, 13))
+				}
+			}
+			for k, c := range []col{rgb(255, 214, 80), rgb(255, 255, 255), rgb(255, 214, 80)} {
+				o := 5 + float64(k)*5
+				rrectS(o, o, 1280-2*o, 720-2*o, 14-float64(k)*3, 2.2-float64(k)*0.6, c)
+			}
+			for _, p := range [][2]float64{{5, 360}, {1275, 360}, {640, 5}, {640, 715}, {5, 5}, {1275, 5}, {5, 715}, {1275, 715}} {
+				poly(cWhite, p[0], p[1]-11, p[0]+11, p[1], p[0], p[1]+11, p[0]-11, p[1])
+				poly(rgb(255, 214, 80), p[0], p[1]-7, p[0]+7, p[1], p[0], p[1]+7, p[0]-7, p[1])
 			}
 		})
 	case 3:

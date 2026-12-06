@@ -296,14 +296,18 @@ func (m *Menu) Frame(a *App) {
 	}
 	// pick a room
 	for i := range tables {
-		x, open := 290+float64(i)*182, a.tableOpen(i)
+		x, open := 250+float64(i)*158, a.tableOpen(i)
 		name := tables[i].name
 		if !open {
 			name += "  (locked)"
 		}
 		if i == curTable {
-			pill(name, x+85, 688, 20, cGold, cBlack)
-		} else if a.button(name, x, 670, 170, 36, true) {
+			psz := 18.0
+			if w := txtW(name, psz); w > 126 {
+				psz *= 126 / w
+			}
+			pill(name, x+75, 688, psz, cGold, cBlack)
+		} else if a.button(name, x, 670, 150, 36, true) {
 			if open {
 				curTable = i
 			} else {

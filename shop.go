@@ -7,7 +7,8 @@ import (
 
 type Shop struct {
 	tab    int
-	px, py [24]float64
+	px, py [40]float64
+	page   int
 	init   bool
 }
 
@@ -84,6 +85,14 @@ func (s *Shop) Frame(a *App) {
 	if a.button("Wipe Data", 1096, 92, 150, 36, true) {
 		a.confirm, a.quitAsk, a.wipeAsk = true, false, true
 	}
+	sl := "Shorten numbers: off"
+	if shortNums {
+		sl = "Shorten numbers: on"
+	}
+	if a.button(sl, 36, 697, 200, 21, true) {
+		shortNums = !shortNums
+		a.save()
+	}
 	if a.blue > 0 {
 		txt("The shop only takes green buckaroos. Blue starting money stays at the tables.", 640, 707, 14, rgb(150, 205, 255), 0)
 	}
@@ -95,29 +104,31 @@ func (s *Shop) Frame(a *App) {
 		s.augments(a)
 		return
 	}
+	const fw, fh = 164.0, 178.0
 	if s.tab == 0 {
 		for i, k := range skins {
-			// seven narrow tiles a row, like the effects
-			const fw = 164.0
-			x, y := 36+float64(i%7)*174, 150+float64(i/7)*262
+			// three shorter rows of seven
+			x, y := 36+float64(i%7)*174, 142+float64(i/7)*186
 			eq := a.skin == i
-			shopTile(fmt.Sprint("shop|", i, eq), x, y, fw, 248, eq, k.name)
-			drawCardS(i, 52, x+fw/2-38, y+90, 0.58, -0.12, 1, 1)
-			drawCardS(i, 37, x+fw/2, y+88, 0.58, 0, 1, 1)
-			drawCardS(i, 51, x+fw/2+38, y+90, 0.58, 0.12, 1, 1)
+			shopTile(fmt.Sprint("shop|", i, eq), x, y, fw, fh, eq, k.name)
+			drawCardS(i, 52, x+fw/2-32, y+54, 0.38, -0.12, 1, 1)
+			drawCardS(i, 37, x+fw/2, y+52, 0.38, 0, 1, 1)
+			drawCardS(i, 51, x+fw/2+32, y+54, 0.38, 0.12, 1, 1)
 			if skinLuck[i] > 0 {
-				txt(fmt.Sprintf("+%d%% luck", skinLuck[i]), x+fw-9, y+17, 14, cGold, 1)
+				txt(fmt.Sprintf("+%d%% luck", skinLuck[i]), x+fw-9, y+15, 13, cGold, 1)
 			}
 			// which room owning it gets you into
-			switch k.name {
-			case "Neon", "Ice":
-				txt("Club", x+10, y+17, 14, rgb(255, 130, 225), -1)
-			case "Pure Gold", "Diamond", "Ruby":
-				txt("VIP", x+10, y+17, 14, rgb(255, 232, 150), -1)
-			case "Obsidian", "Cosmic", "Singularity":
-				txt("Billionaire", x+10, y+17, 14, rgb(170, 230, 255), -1)
+			switch {
+			case k.name == "Neon" || k.name == "Ice":
+				txt("Club", x+10, y+15, 13, rgb(255, 130, 225), -1)
+			case k.name == "Pure Gold" || k.name == "Diamond" || k.name == "Ruby":
+				txt("VIP", x+10, y+15, 13, rgb(255, 232, 150), -1)
+			case k.price >= 2000000000000:
+				txt("Trillionaire", x+10, y+15, 13, rgb(150, 255, 200), -1)
+			case k.price >= 10000000:
+				txt("Billionaire", x+10, y+15, 13, rgb(170, 230, 255), -1)
 			}
-			if r := a.shopBuy(x, y, fw, 248, a.owned[i], eq, k.price); r > 0 {
+			if r := a.shopBuy(x, y, fw, fh, a.owned[i], eq, k.price); r > 0 {
 				a.owned[i] = true
 				a.skin, curSkin = i, i
 				a.save()
@@ -128,11 +139,23 @@ func (s *Shop) Frame(a *App) {
 		}
 		return
 	}
+	// effects: 21 to a page
+	pages := (len(effects) + 20) / 21
+	if a.button("<", 3, 380, 29, 70, s.page > 0) {
+		s.page--
+		a.parts, s.init = nil, false
+	}
+	if a.button(">", 1248, 380, 29, 70, s.page < pages-1) {
+		s.page++
+		a.parts, s.init = nil, false
+	}
+	txt(fmt.Sprintf("page %d / %d", s.page+1, pages), 1244, 707, 14, rgba(255, 255, 255, 170), 1)
 	for i, e := range effects {
-		// seven narrow tiles a row so every effect fits on one page
-		// three shorter rows of seven
-		const fw, fh = 164.0, 178.0
-		x, y := 36+float64(i%7)*174, 142+float64(i/7)*186
+		if i/21 != s.page {
+			continue
+		}
+		k := i % 21
+		x, y := 36+float64(k%7)*174, 142+float64(k/7)*186
 		eq := a.fx == i
 		shopTile(fmt.Sprint("shopfx|", i, eq), x, y, fw, fh, eq, e.name)
 		t := a.now*2.6 + float64(i)

@@ -21,6 +21,7 @@ var crates = []crateTier{
 	{"Premium", 500000, []float64{0, 0.25, 0.35, 0.25, 0.11, 0.04}},
 	{"Elite", 5000000, []float64{0, 0.08, 0.27, 0.38, 0.20, 0.07}},
 	{"Royal", 50000000, []float64{0, 0, 0, 0.55, 0.32, 0.13}},
+	{"Imperial", 500000000, []float64{0, 0, 0, 0, 0.70, 0.30}},
 }
 
 var augNames = []string{"Forecaster", "Gold", "Pulse", "Gambler's"}
@@ -193,7 +194,7 @@ func (a *App) cardAugs(x, y, sc float64) {
 }
 
 func rollAug(odds []float64) augItem {
-	r, x := 3, rand.Float64()
+	r, x := 4, rand.Float64()
 	for i := 5; i >= 1; i-- {
 		if x < odds[i] {
 			r = i
@@ -261,9 +262,9 @@ func (s *Shop) augments(a *App) {
 	}
 	spinning := a.crate != nil && !a.crate.done
 	for i, ct := range crates {
-		x := 79 + float64(i)*284
+		x := 44 + float64(i)*240
 		if curTable == 1 {
-			if a.button(ct.name+"  ·  "+fmtN(ct.price), x, 280, 270, 44, !spinning && a.green() >= ct.price) {
+			if a.button(ct.name+"  ·  "+fmtN(ct.price), x, 280, 228, 44, !spinning && a.green() >= ct.price) {
 				a.bal -= ct.price
 				c := &crateSpin{t0: a.now, price: ct.price}
 				for k := 0; k < 44; k++ {
@@ -273,13 +274,13 @@ func (s *Shop) augments(a *App) {
 				sfx("chip")
 			}
 		} else {
-			txt(ct.name+"  ·  "+fmtN(ct.price), x+135, 302, 19, rgba(255, 255, 255, 130), 0)
+			txt(ct.name+"  ·  "+fmtN(ct.price), x+114, 302, 16, rgba(255, 255, 255, 130), 0)
 		}
 		// the odds, rarity by rarity
-		ox := x + 135 - 118
+		ox := x + 114 - 92
 		for r := 1; r <= 5; r++ {
 			if ct.odds[r] > 0 {
-				txt(fmt.Sprintf("%s %g%%", rarNames[r][:1], math.Round(ct.odds[r]*1000)/10), ox+float64(r-1)*59, 336, 13, rarCols[r], 0)
+				txt(fmt.Sprintf("%s %g%%", rarNames[r][:1], math.Round(ct.odds[r]*1000)/10), ox+float64(r-1)*46, 336, 12, rarCols[r], 0)
 			}
 		}
 	}

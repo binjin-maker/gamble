@@ -408,16 +408,24 @@ type netGameDef struct {
 	mk     func(stake int64) hostGame
 }
 
+// netStakes is the ladder everyone votes along: 10, 20, 50, 100 ... up into the quadrillions.
+var netStakes = func() (out []int64) {
+	for v := int64(10); v <= 1000000000000000; v *= 10 {
+		out = append(out, v, v*2, v*5)
+	}
+	return
+}()
+
 var netGames = []netGameDef{
-	{"Texas Hold'em", []int64{10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 50000}, "Big blind", 5,
+	{"Texas Hold'em", netStakes, "Big blind", 5,
 		func(st int64) hostGame { return &nhe{bb: st} }},
-	{"Blackjack+ Competitive", []int64{10, 25, 50, 100, 250, 500, 1000, 5000, 10000, 50000}, "Ante", 5,
+	{"Blackjack+ Competitive", netStakes, "Ante", 5,
 		func(st int64) hostGame { return &nbj{ante: st} }},
-	{"Blackjack+ Royalty", []int64{10, 25, 50, 100, 250, 500, 1000, 5000, 10000, 50000}, "Ante", 5,
+	{"Blackjack+ Royalty", netStakes, "Ante", 5,
 		func(st int64) hostGame { return &nbj{ante: st, royal: true} }},
-	{"Five Card Draw", []int64{10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 50000}, "Big blind", 5,
+	{"Five Card Draw", netStakes, "Big blind", 5,
 		func(st int64) hostGame { return &nhe{bb: st, draw: true} }},
-	{"Three Card Poker", []int64{10, 25, 50, 100, 250, 500, 1000, 5000, 10000, 50000}, "Ante", 5,
+	{"Three Card Poker", netStakes, "Ante", 5,
 		func(st int64) hostGame { return &ntc{ante: st} }},
 }
 

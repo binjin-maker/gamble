@@ -19,10 +19,12 @@ var effects = []Effect{
 	{"Galaxy", 25000}, {"Pure Gold Sparkles", 50000}, {"Diamond Dust", 150000},
 	{"Ruby Sparks", 500000}, {"Lava", 2000000}, {"Lightning", 5000000}, {"Aurora", 15000000},
 	{"Supernova", 50000000}, {"Event Horizon", 250000000}, {"Golden Rain", 1000000000},
+	{"Plasma", 5000000000}, {"Blizzard", 25000000000}, {"Dragon Fire", 100000000000}, {"Starfall", 500000000000},
+	{"Void Rift", 2000000000000}, {"Rainbow Storm", 10000000000000}, {"Big Bang", 100000000000000},
 }
 
 // fxLuck: luck (percent) from the equipped move effect, same order as effects.
-var fxLuck = []int{0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 6, 8, 10, 12, 14, 16, 18, 20, 22, 25}
+var fxLuck = []int{0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 6, 8, 10, 12, 14, 16, 18, 20, 22, 25, 26, 27, 28, 29, 30, 32, 35}
 
 type part struct {
 	x, y, vx, vy float64
@@ -66,7 +68,7 @@ func (a *App) trailFx(fx int, x0, y0, x1, y1 float64) {
 	switch fx {
 	case 1, 4, 10:
 		n = int(d/4) + 1
-	case 12, 13, 14, 15, 17, 18, 20:
+	case 12, 13, 14, 15, 17, 18, 20, 21, 22, 23, 24, 26, 27:
 		n = int(d/5) + 1
 	}
 	for i := 0; i < n; i++ {
@@ -187,6 +189,45 @@ func (a *App) trailFx(fx int, x0, y0, x1, y1 float64) {
 				p.size = 8 + rand.Float64()*8
 			}
 			p.c = []col{rgb(255, 214, 60), rgb(255, 244, 170), rgb(255, 180, 20), rgb(120, 255, 150)}[rand.Intn(4)]
+		case 21: // Plasma: fat glowing blobs, magenta into cyan
+			p.x, p.y, p.vx, p.vy = x+rnd(16), y+rnd(16), rnd(40), rnd(40)
+			p.max, p.size, p.add = 0.5+rand.Float64()*0.5, 16+rand.Float64()*20, true
+			p.c = []col{rgb(255, 60, 220), rgb(120, 90, 255), rgb(60, 230, 255), cWhite}[rand.Intn(4)]
+		case 22: // Blizzard: a sideways gale of snow
+			p.x, p.y, p.vx, p.vy = x+rnd(50), y+rnd(50), -220-rand.Float64()*160, 40+rand.Float64()*60
+			p.max, p.size, p.add = 0.5+rand.Float64()*0.5, 4+rand.Float64()*9, true
+			p.star = rand.Float64() < 0.4
+			p.c = []col{cWhite, rgb(200, 235, 255), rgb(150, 210, 255)}[rand.Intn(3)]
+		case 23: // Dragon Fire: a roaring jet, white-hot to red
+			p.x, p.y, p.vx, p.vy = x+rnd(10), y+rnd(10), rnd(120), -90-rand.Float64()*150
+			p.max, p.size, p.add = 0.4+rand.Float64()*0.5, 14+rand.Float64()*18, true
+			p.c = []col{rgb(255, 250, 200), rgb(255, 190, 40), rgb(255, 90, 0), rgb(200, 20, 0), rgb(60, 220, 90)}[rand.Intn(5)]
+		case 24: // Starfall: big stars streaking down at an angle
+			p.x, p.y, p.vx, p.vy = x+rnd(40), y+rnd(40)-20, 120+rand.Float64()*80, 260+rand.Float64()*140
+			p.max, p.size, p.star, p.add = 0.5+rand.Float64()*0.4, 14+rand.Float64()*18, true, true
+			p.c = []col{cWhite, rgb(255, 240, 170), rgb(170, 210, 255)}[rand.Intn(3)]
+		case 25: // Void Rift: a tear of black with violet lightning at its edge
+			p.x, p.y, p.vx, p.vy = x+rnd(14), y+rnd(34), rnd(20), rnd(20)
+			p.max, p.size = 0.6+rand.Float64()*0.5, 14+rand.Float64()*16
+			p.c = rgb(2, 0, 8)
+			if rand.Float64() < 0.45 {
+				p.x, p.vx, p.vy = p.x+rnd(30), rnd(200), rnd(200)
+				p.max, p.size, p.star, p.add, p.c = 0.2+rand.Float64()*0.2, 10+rand.Float64()*14, true, true, rgb(200, 120, 255)
+			}
+		case 26: // Rainbow Storm: every colour at once, everywhere
+			ang, sp := rand.Float64()*2*math.Pi, 60+rand.Float64()*200
+			p.vx, p.vy = math.Cos(ang)*sp, math.Sin(ang)*sp
+			p.max, p.size, p.add = 0.6+rand.Float64()*0.7, 10+rand.Float64()*18, true
+			p.star = rand.Float64() < 0.6
+			p.c = hsv(rand.Float64())
+		case 27: // Big Bang: shockwaves of white light and newborn stars
+			ang, sp := rand.Float64()*2*math.Pi, 200+rand.Float64()*260
+			p.vx, p.vy = math.Cos(ang)*sp, math.Sin(ang)*sp
+			p.max, p.size, p.star, p.add = 0.5+rand.Float64()*0.7, 12+rand.Float64()*22, true, true
+			p.c = []col{cWhite, cWhite, rgb(255, 230, 150), rgb(150, 200, 255), rgb(255, 150, 220)}[rand.Intn(5)]
+			if rand.Float64() < 0.2 {
+				p.vx, p.vy, p.star, p.size, p.max = 0, 0, false, 44, 0.3
+			}
 		}
 		p.life = p.max
 		a.parts = append(a.parts, p)
