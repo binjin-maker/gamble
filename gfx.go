@@ -1770,15 +1770,49 @@ func (a *App) field(s *string, x, y, w, h float64, maxLen int, hint string) bool
 	return on && a.enter
 }
 
+// btnKinds colours a button by what kind of thing it does, going by how its label starts.
+var btnKinds = []struct {
+	words      []string
+	edge, body col
+}{
+	// go ahead: start a round, take a card, stay in
+	{[]string{"Deal", "Start", "Play", "Spin", "Roll", "Hit", "Draw", "Call", "Check", "Higher", "Rebet", "Reveal", "Go to War", "Join", "Open table", "Host", "Apply", "Got it", "Quick Pick", "Next", "Continue", "Again", "Resume"}, rgb(70, 200, 105), rgb(10, 66, 30)},
+	// back out or destroy
+	{[]string{"Fold", "Surrender", "Wipe", "Remove", "Leave", "Cancel", "Kick", "Lower", "Discard"}, rgb(230, 80, 80), rgb(86, 12, 16)},
+	// put more in
+	{[]string{"Raise", "Bet", "Double", "Split", "Max", "Pot", "1/2 Pot", "All in", "+", "-"}, rgb(255, 160, 50), rgb(92, 44, 0)},
+	// hold where you are
+	{[]string{"Stand", "Stay", "Pass"}, rgb(90, 160, 255), rgb(12, 40, 100)},
+	// money in or out of the bank
+	{[]string{"Buy", "Cash Out", "Upgrade ", "Standard", "Premium", "Elite", "Royal", "Imperial", "Take"}, rgb(255, 214, 60), rgb(84, 62, 0)},
+	// wear it
+	{[]string{"Equip", "Fit"}, rgb(60, 215, 205), rgb(0, 62, 62)},
+	// augment abilities
+	{[]string{"Pulse", "Coin flip"}, rgb(200, 120, 255), rgb(58, 16, 96)},
+	// rooms
+	{[]string{"The Club", "VIP Room", "Billionaire", "Trillionaire", "Main Floor"}, rgb(190, 150, 90), rgb(48, 30, 12)},
+}
+
+func btnCols(label string) (edge, body col) {
+	for _, k := range btnKinds {
+		for _, w := range k.words {
+			if strings.HasPrefix(label, w) {
+				return k.edge, k.body
+			}
+		}
+	}
+	return rgb(70, 70, 70), rgb(14, 14, 14) // settings, navigation and the rest stay plain
+}
+
 func buttonRaw(label string, w, h float64, on, hov bool) {
 	r := math.Min(12, h*0.28)
 	rrect(0, 4, w, h, r, rgba(0, 0, 0, 110))
-	edge, body := rgb(70, 70, 70), rgb(14, 14, 14)
+	edge, body := btnCols(label)
 	if hov {
-		edge, body = rgb(255, 210, 40), rgb(44, 44, 44)
+		edge, body = rgb(255, 210, 40), rgb(body.R+34, body.G+34, body.B+34)
 	}
 	if !on {
-		edge = rgb(45, 45, 45)
+		edge, body = rgb(45, 45, 45), rgb(14, 14, 14)
 	}
 	rrect(0, 0, w, h, r, edge)
 	rrect(2, 2, w-4, h-4, r-2, body)
