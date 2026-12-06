@@ -666,3 +666,41 @@ func TestHostKeepsSeat(t *testing.T) {
 		t.Fatalf("seats %d queue %d", len(h.seats), len(h.queue))
 	}
 }
+
+// every online game, played by bots only, has to keep dealing hands without getting stuck
+func TestNetGames(t *testing.T) {
+	for _, def := range netGames {
+		h := &nHost{bots: 4, run: true}
+		h.info.Max = 5
+		h.config(def, 2)
+		h.game = h.mk()
+		host := &nPlayer{name: "host", local: true, bot: true, chips: 1 << 40}
+		h.add(host, 0)
+		now, pot0 := 0.0, int64(0)
+		for step := 0; step < 60000 && h.hands < 300; step++ {
+			now += 0.25
+			h.step(now)
+			if !h.playing {
+				pot0 = 0
+				for _, p := range h.seats {
+					pot0 += p.chips
+				}
+				continue
+			}
+			if p := h.game.turnP(); p != nil {
+				id, amt := h.game.bot(p)
+				h.game.act(p, id, amt, now)
+			}
+			for _, p := range h.seats {
+				if p.chips < 0 {
+					t.Fatalf("%s: %s has %d chips", def.name, p.name, p.chips)
+				}
+			}
+			h.view(host, now)
+		}
+		if h.hands < 300 {
+			t.Fatalf("%s: stuck after %d hands", def.name, h.hands)
+		}
+		_ = pot0
+	}
+}

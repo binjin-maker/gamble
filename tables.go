@@ -16,7 +16,7 @@ type Table struct {
 }
 
 var tables = []Table{
-	{name: "Main Floor", blurb: "no stakes  ·  just buckaroos", stack: 500, blind: 10, house: "Classic",
+	{name: "Main Floor", blurb: "", stack: 500, blind: 10, house: "Classic",
 		in: [3]float32{0.07, 0.46, 0.13}, out: [3]float32{0.01, 0.2, 0.05}, base: rgb(3, 51, 13)},
 	{name: "The Club", blurb: "+10% luck  ·  neon crowd, 5K stacks", lock: "Own the Neon or Ice skin to get into the Club",
 		stack: 5000, blind: 100, luck: 0.10, house: "Neon",

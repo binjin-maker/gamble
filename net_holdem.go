@@ -1,6 +1,9 @@
 package main
 
-import "fmt"
+import (
+	"fmt"
+	"math/rand"
+)
 
 // Online Texas Hold'em, run by the host. No side pots: nobody can put in more than the
 // shortest stack at the table had when the hand began.
@@ -9,7 +12,11 @@ type nhe struct {
 	bb, pot, cur, minRaise int64
 	cap                    int64
 	ps                     []*nPlayer
-	hole                   [][2]int
+	hole                   [][]int
+	draw                   bool     // Five Card Draw: five cards each, no board, one draw
+	drawing                bool     // the draw round is on
+	toss                   [][]bool // cards each player has marked to throw away
+	drew                   []bool
 	in, bet                []int64
 	fold, acted            []bool
 	say, tags              []string
@@ -59,7 +66,8 @@ func (g *nhe) liveN() (n int) {
 func (g *nhe) start(h *nHost, ps []*nPlayer, now float64) {
 	n := len(ps)
 	g.h, g.ps = h, ps
-	g.hole, g.in, g.bet = make([][2]int, n), make([]int64, n), make([]int64, n)
+	g.hole, g.in, g.bet = make([][]int, n), make([]int64, n), make([]int64, n)
+	g.toss, g.drew = make([][]bool, n), make([]bool, n)
 	g.fold, g.acted, g.say, g.tags = make([]bool, n), make([]bool, n), make([]string, n), make([]string, n)
 	g.dealer = h.dealer % n
 	h.dealer++
@@ -69,7 +77,14 @@ func (g *nhe) start(h *nHost, ps []*nPlayer, now float64) {
 	}
 	g.deck = newDeck(1)
 	for i := range ps {
-		g.hole[i] = [2]int{g.deck.draw(), g.deck.draw()}
+		k := 2
+		if g.draw {
+			k = 5
+		}
+		for ; k > 0; k-- {
+			g.hole[i] = append(g.hole[i], g.deck.draw())
+		}
+		g.toss[i] = make([]bool, len(g.hole[i]))
 	}
 	sb, bbI := (g.dealer+1)%n, (g.dealer+2)%n
 	if n == 2 {
@@ -108,6 +123,11 @@ func (g *nhe) street(now float64) {
 		g.bet[i], g.acted[i], g.say[i] = 0, false, ""
 	}
 	g.cur, g.minRaise = 0, g.bb
+	if g.draw { // no board: the first bets are followed by the draw
+		g.drawing, g.turn = true, g.dealer
+		g.nextDraw(now)
+		return
+	}
 	k := 1
 	if g.stage == 1 {
 		k = 3
@@ -143,13 +163,13 @@ func (g *nhe) finish(now float64) {
 		g.endT = now + 3.5
 		return
 	}
-	for len(g.board) < 5 {
+	for len(g.board) < 5 && !g.draw {
 		g.board = append(g.board, g.deck.draw())
 	}
 	best, score := 0, make([]int, len(g.ps))
 	for i := range g.ps {
 		if !g.fold[i] {
-			score[i] = bestHand(append([]Card{g.hole[i][0], g.hole[i][1]}, g.board...))
+			score[i] = bestHand(append(append([]Card{}, g.hole[i]...), g.board...))
 			best = max(best, score[i])
 		}
 	}
@@ -174,6 +194,9 @@ func (g *nhe) finish(now float64) {
 			g.tags[i] = handName(score[i])
 		}
 	}
+	for _, i := range win {
+		g.tags[i] += "  +" + fmtN(share)
+	}
 	if len(win) == 1 {
 		g.msg = fmt.Sprintf("%s wins %s with %s", names, fmtN(share), handName(best))
 	} else {
@@ -190,6 +213,35 @@ func (g *nhe) raiseRange(i int) (minTo, maxTo int64) {
 func (g *nhe) act(p *nPlayer, id string, amt int64, now float64) {
 	i := g.idx(p)
 	if i < 0 || i != g.turn || g.stage > 3 {
+		return
+	}
+	if g.drawing {
+		g.h.dirty = true
+		if id == "card" { // mark or unmark a card to throw away (three at most)
+			n := 0
+			for _, d := range g.toss[i] {
+				if d {
+					n++
+				}
+			}
+			if k := int(amt); k >= 0 && k < len(g.toss[i]) && (g.toss[i][k] || n < 3) {
+				g.toss[i][k] = !g.toss[i][k]
+			}
+			return
+		}
+		n := 0
+		for k, d := range g.toss[i] {
+			if d {
+				g.hole[i][k] = g.deck.draw()
+				n++
+			}
+		}
+		g.say[i] = "Stands pat"
+		if n > 0 {
+			g.say[i] = fmt.Sprintf("Draws %d", n)
+		}
+		g.drew[i] = true
+		g.nextDraw(now)
 		return
 	}
 	need := g.cur - g.bet[i]
@@ -236,7 +288,7 @@ func (g *nhe) tick(now float64) {
 		}
 		return
 	}
-	if now > g.deadline { // ran out of time: check if free, otherwise fold
+	if now > g.deadline { // ran out of time: check if free, otherwise fold (or stand pat)
 		id := "call"
 		if g.bet[g.turn] < g.cur {
 			id = "fold"
@@ -278,9 +330,12 @@ func (g *nhe) fill(v *nView, seats []*nPlayer, me *nPlayer, now float64) {
 		}
 		ns.Bet, ns.Fold, ns.Say, ns.Tag, ns.D = g.bet[i], g.fold[i], g.say[i], g.tags[i], i == g.dealer
 		if !g.fold[i] {
-			ns.Cards = []int{52, 52}
-			if s == me || g.reveal {
-				ns.Cards = []int{g.hole[i][0], g.hole[i][1]}
+			ns.Cards = make([]int, len(g.hole[i]))
+			for k := range ns.Cards {
+				ns.Cards[k] = 52
+				if s == me || g.reveal {
+					ns.Cards[k] = g.hole[i][k]
+				}
 			}
 		}
 		if i == g.turn {
@@ -291,8 +346,23 @@ func (g *nhe) fill(v *nView, seats []*nPlayer, me *nPlayer, now float64) {
 	if i < 0 {
 		return
 	}
-	if !g.fold[i] && len(g.board) >= 3 {
-		v.Hand = handName(bestHand(append([]Card{g.hole[i][0], g.hole[i][1]}, g.board...)))
+	if !g.fold[i] && (len(g.board) >= 3 || g.draw) {
+		v.Hand = handName(bestHand(append(append([]Card{}, g.hole[i]...), g.board...)))
+	}
+	if i == g.turn && g.drawing {
+		n := 0
+		for k, d := range g.toss[i] {
+			if d {
+				n++
+				v.Drop = append(v.Drop, k)
+			}
+		}
+		lbl := "Stand pat"
+		if n > 0 {
+			lbl = fmt.Sprintf("Draw %d", n)
+		}
+		v.Pick, v.Acts = true, []nAct{{ID: "draw", Label: lbl}}
+		return
 	}
 	if i == g.turn && g.stage < 4 {
 		if need := g.cur - g.bet[i]; need > 0 {
@@ -308,4 +378,102 @@ func (g *nhe) fill(v *nView, seats []*nPlayer, me *nPlayer, now float64) {
 			v.Acts = append(v.Acts, nAct{ID: "raise", Label: lbl, Min: minTo, Max: maxTo, Step: g.bb})
 		}
 	}
+}
+
+func (g *nhe) turnP() *nPlayer {
+	if g.stage > 3 || g.turn < 0 || g.turn >= len(g.ps) {
+		return nil
+	}
+	return g.ps[g.turn]
+}
+
+// bot is a simple table-filler: it plays its hand strength against the price of staying in.
+func (g *nhe) bot(p *nPlayer) (string, int64) {
+	i := g.idx(p)
+	if g.drawing { // keep anything paired; with nothing, keep the two highest
+		cnt := map[int]int{}
+		for _, c := range g.hole[i] {
+			cnt[rankOf(c)]++
+		}
+		made, hi1, hi2 := false, -1, -1
+		for r, n := range cnt {
+			if n > 1 {
+				made = true
+			}
+			if r > hi1 {
+				hi1, hi2 = r, hi1
+			} else if r > hi2 {
+				hi2 = r
+			}
+		}
+		if bestHand(g.hole[i])>>20 < 4 { // a straight or better stands pat
+			n := 0
+			for k, c := range g.hole[i] {
+				r := rankOf(c)
+				g.toss[i][k] = n < 3 && ((made && cnt[r] == 1) || (!made && r != hi1 && r != hi2))
+				if g.toss[i][k] {
+					n++
+				}
+			}
+		}
+		return "draw", 0
+	}
+	a, b := rankOf(g.hole[i][0]), rankOf(g.hole[i][1])
+	hi, lo := max(a, b), min(a, b)
+	s := 0.15 + float64(hi)/40 + float64(lo)/80 // 2 = rank 0, ace = rank 12
+	switch {
+	case a == b:
+		s = 0.55 + float64(a)/30
+	case suitOf(g.hole[i][0]) == suitOf(g.hole[i][1]) || hi-lo == 1:
+		s += 0.08
+	}
+	if len(g.board) >= 3 || g.draw {
+		cat := bestHand(append(append([]Card{}, g.hole[i]...), g.board...)) >> 20
+		s = []float64{0.18 + float64(hi)/60, 0.5, 0.72, 0.85, 0.9, 0.93, 0.97, 1, 1}[cat]
+	}
+	s += rand.Float64()*0.2 - 0.1
+	need := g.cur - g.bet[i]
+	minTo, maxTo := g.raiseRange(i)
+	raise := func(frac float64) (string, int64) {
+		return "raise", max(minTo, min(maxTo, g.cur+int64(float64(g.pot)*frac)/g.bb*g.bb))
+	}
+	switch {
+	case maxTo > g.cur && s > 0.82:
+		return raise(0.75)
+	case need == 0 && maxTo > g.cur && s > 0.6 && rand.Float64() < 0.5:
+		return raise(0.5)
+	case need == 0:
+		return "call", 0
+	case s > float64(need)/float64(g.pot+need)+0.22:
+		return "call", 0
+	}
+	return "fold", 0
+}
+
+// nextDraw passes the draw around the table, then opens the last round of betting.
+func (g *nhe) nextDraw(now float64) {
+	n := len(g.ps)
+	for k := 1; k <= n; k++ {
+		j := (g.turn + k) % n
+		if !g.fold[j] && !g.drew[j] {
+			g.turn, g.deadline = j, now+nheTurnTime
+			return
+		}
+	}
+	g.drawing, g.stage = false, 3
+	for i := range g.say {
+		g.acted[i] = false
+	}
+	can := 0
+	for i := range g.ps {
+		if !g.fold[i] && g.in[i] < g.cap {
+			can++
+		}
+	}
+	if can < 2 {
+		g.turn, g.nextT = -1, now+1.2
+		return
+	}
+	g.turn = g.dealer
+	g.advance(now)
 }

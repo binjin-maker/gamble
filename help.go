@@ -110,7 +110,8 @@ var helpText = map[string][]string{
 	},
 	"Online": {
 		"Play real people. Join a table from the list, or host your own.",
-		"Online games: Texas Hold'em, and Blackjack+ in Competitive or Royalty mode (no dealer mode online).",
+		"Online games: Texas Hold'em, Five Card Draw, Three Card Poker, and Blackjack+ in Competitive or Royalty mode.",
+		"The host starts the game and can change settings or remove players between hands. Everyone seated votes on the blind or ante; the middle vote is played.",
 		"The host picks the game, the stakes, the seats and an optional entrance fee, which is paid to the host.",
 		"Chips are your own buckaroos, and your card skin and move effect show to everyone.",
 		"Luck and upgrades don't work online. If the table is full you wait in line and rotate in between rounds.",

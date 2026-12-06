@@ -562,46 +562,75 @@ func gem(cx, cy, w float64, body, lite, dark, ln col) {
 	line(cx+w*0.16, cy-h*0.2, cx, cy+w*0.62, 1, ln)
 }
 
+// holo paints slanted bands of soft spectrum colour, like light split by a stone.
+func holo(a uint8) {
+	cs := []col{rgba(255, 150, 210, a), rgba(205, 170, 255, a), rgba(130, 215, 255, a), rgba(140, 255, 210, a), rgba(255, 244, 150, a), rgba(255, 190, 140, a)}
+	for i := -2; i < 14; i++ {
+		x := float64(i) * 18
+		poly(cs[(i+2)%len(cs)], x, 0, x+18, 0, x+18-80, 154, x-80, 154)
+	}
+}
+
 func renderDiamond(id int, k Skin) {
-	rrect(0, 0, CW, CH, 11, rgb(60, 120, 190))
+	rrect(0, 0, CW, CH, 11, rgb(120, 90, 220))
+	// emerald-cut corners: a bright bevel at each one
+	corners := func(c, ln col) {
+		for _, p := range [][4]float64{{0, 0, 1, 1}, {CW, 0, -1, 1}, {0, CH, 1, -1}, {CW, CH, -1, -1}} {
+			poly(c, p[0], p[1], p[0]+24*p[2], p[1], p[0], p[1]+24*p[3])
+			line(p[0]+24*p[2], p[1], p[0], p[1]+24*p[3], 1.4, ln)
+			line(p[0]+12*p[2], p[1], p[0], p[1]+12*p[3], 0.8, ln)
+		}
+	}
 	if id == 52 {
-		rrect(1, 1, CW-2, CH-2, 10, rgb(34, 92, 186))
-		gemFacets(46)
+		rrect(1, 1, CW-2, CH-2, 10, rgb(26, 16, 84))
+		holo(70)
+		gemFacets(34)
+		corners(rgba(255, 255, 255, 120), cWhite)
 		rrectS(3, 3, CW-6, CH-6, 9, 3, cWhite)
-		rrectS(8, 8, CW-16, CH-16, 5, 1.2, rgba(190, 235, 255, 220))
-		gem(55, 68, 62, rgb(205, 238, 255), cWhite, rgb(120, 190, 245), rgb(30, 90, 170))
-		for _, p := range [][2]float64{{18, 20}, {92, 20}, {18, 134}, {92, 134}} {
-			star(p[0], p[1], 6, cWhite)
+		rrectS(8, 8, CW-16, CH-16, 5, 1.2, rgba(210, 190, 255, 230))
+		gem(55, 64, 70, rgb(235, 245, 255), cWhite, rgb(170, 200, 255), rgb(60, 60, 170))
+		poly(rgba(255, 150, 210, 110), 55-11, 64-4, 55, 64-21, 55, 64+43)
+		poly(rgba(140, 255, 210, 110), 55+11, 64-4, 55+35, 64-4, 55, 64+43)
+		for _, p := range [][2]float64{{20, 24}, {90, 24}, {20, 130}, {90, 130}, {55, 128}} {
+			star(p[0], p[1], 7, cWhite)
 		}
 		cardMask()
 		return
 	}
-	rrect(1, 1, CW-2, CH-2, 10, k.face)
-	gemFacets(120)
+	rrect(1, 1, CW-2, CH-2, 10, rgb(252, 253, 255))
+	holo(120)
+	gemFacets(60)
 	// a clear "table" in the middle keeps the pips readable
-	poly(rgba(244, 251, 255, 170), 22, 20, 88, 20, 100, 44, 100, 112, 88, 136, 22, 136, 10, 112, 10, 44)
-	rrectS(2.5, 2.5, CW-5, CH-5, 9, 3, cWhite)
-	rrectS(6.5, 6.5, CW-13, CH-13, 6, 1.2, rgba(120, 190, 245, 230))
+	poly(rgba(255, 255, 255, 150), 24, 18, 86, 18, 102, 42, 102, 114, 86, 138, 24, 138, 8, 114, 8, 42)
+	for _, p := range [][4]float64{{24, 18, 86, 18}, {86, 18, 102, 42}, {102, 114, 86, 138}, {86, 138, 24, 138}, {24, 138, 8, 114}, {8, 42, 24, 18}, {102, 42, 102, 114}, {8, 42, 8, 114}} {
+		line(p[0], p[1], p[2], p[3], 1, rgba(255, 255, 255, 230))
+	}
+	corners(rgba(255, 255, 255, 215), rgba(150, 120, 240, 255))
+	rrectS(2.5, 2.5, CW-5, CH-5, 9, 3.2, cWhite)
+	rrectS(6.5, 6.5, CW-13, CH-13, 6, 1.2, rgba(160, 120, 255, 220))
 	r, s := id%13, id/13
-	c, hi := k.blk, rgba(170, 215, 255, 170)
+	c, hi := col(rgb(26, 18, 92)), rgba(170, 190, 255, 200)
 	if s == 1 || s == 2 {
-		c, hi = k.red, rgba(255, 185, 215, 170)
+		c, hi = rgb(216, 8, 88), rgba(255, 190, 220, 210)
 	}
 	rs := rankStr[r]
 	if r == 8 {
-		txt(rs, 9, 27, 32, cWhite, -1)
+		txt(rs, 9.5, 27.5, 32, cWhite, -1)
 		txt(rs, 8, 26, 32, c, -1)
 	} else {
-		txt(rs, 12, 27, 36, cWhite, -1)
+		txt(rs, 12.5, 27.5, 36, cWhite, -1)
 		txt(rs, 11, 26, 36, c, -1)
 	}
 	fillP(suitPath(s, 23, 58, 21), c)
 	fillP(suitPath(s, 82, 29, 34), c)
-	fillP(suitPath(s, 55, 105, 78), cWhite)
+	// the big pip is cut like a stone: white setting, coloured body, pale facets
+	fillP(suitPath(s, 55, 105, 80), cWhite)
 	fillP(suitPath(s, 55, 104, 70), c)
-	fillP(suitPathEx(s, 53, 98, 42, false), hi)
-	star(92, 138, 5, cWhite)
-	star(16, 140, 4, cWhite)
+	fillP(suitPathEx(s, 52, 97, 44, false), hi)
+	fillP(suitPathEx(s, 50, 92, 20, false), rgba(255, 255, 255, 190))
+	for _, p := range [][2]float64{{92, 138}, {16, 140}, {96, 60}} {
+		star(p[0], p[1], 5, cWhite)
+	}
 	cardMask()
 }
 
@@ -645,12 +674,35 @@ func drawCardS(skin, id int, cx, cy, sc, rot, xs float64, tint float64) {
 	sh := base(2, 4)
 	sh.ColorScale.Scale(0, 0, 0, 0.28)
 	scr.DrawImage(im, sh)
+	dia := skins[skin].name == "Diamond"
+	if dia && xs > 0.3 {
+		// a halo that drifts through the spectrum around every diamond card
+		h := hsv(iceClock*0.22 + cx*0.0008 + cy*0.0005)
+		pulse := 0.75 + 0.25*math.Sin(iceClock*2.4+cx*0.01)
+		for i, k := range []float64{1.11, 1.055} {
+			o := &ebiten.DrawImageOptions{Filter: ebiten.FilterLinear, Blend: ebiten.BlendLighter}
+			o.GeoM.Translate(-float64(b.Dx())/2, -float64(b.Dy())/2)
+			o.GeoM.Scale(sc*xs*k, sc*(1+(k-1)*0.72))
+			o.GeoM.Rotate(rot)
+			o.GeoM.Translate(float64(X(cx)), float64(Y(cy)))
+			al := float32((0.22 + 0.26*float64(i)) * pulse)
+			o.ColorScale.Scale(float32(h.R)/255*al, float32(h.G)/255*al, float32(h.B)/255*al, al)
+			scr.DrawImage(im, o)
+		}
+	}
 	op := base(0, 0)
 	if tint < 1 {
 		op.ColorScale.Scale(float32(tint), float32(tint), float32(tint), 1)
 	}
 	scr.DrawImage(im, op)
-	dia := skins[skin].name == "Diamond"
+	if dia && xs > 0.6 {
+		// the whole face shimmers like a hologram
+		h := hsv(iceClock*0.3 - cx*0.002 - cy*0.001)
+		fl := base(0, 0)
+		fl.Blend = ebiten.BlendLighter
+		fl.ColorScale.Scale(float32(h.R)/255*0.13, float32(h.G)/255*0.13, float32(h.B)/255*0.13, 0.13)
+		scr.DrawImage(im, fl)
+	}
 	if (skins[skin].name == "Pure Gold" || dia) && xs > 0.6 {
 		// a wave of light rolls across every gold card on the table
 		if g := math.Sin(iceClock*2.2 - cx*0.012 - cy*0.006); g > 0.55 {
@@ -1288,7 +1340,7 @@ func seatPileR(x, y, w float64, amt int64, r float64) {
 		}
 	}
 	for i, c := range cols {
-		cx := x - w/2 - r - 5 - float64(len(cols)-1-i)*(2*r+2)
+		cx := x - w/2 - r - 15 - float64(len(cols)-1-i)*(2*r+2) // clear of the turn highlight
 		for k := 0; k < c.n && k < 14; k++ {
 			chip(cx, y+60-float64(k)*r*0.26, r, c.d, false)
 		}

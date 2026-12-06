@@ -270,3 +270,22 @@ func (g *nbj) fill(v *nView, seats []*nPlayer, me *nPlayer, now float64) {
 		}
 	}
 }
+
+func (g *nbj) turnP() *nPlayer {
+	if g.over_ || g.turn < 0 || g.turn >= len(g.ps) {
+		return nil
+	}
+	return g.ps[g.turn]
+}
+
+func (g *nbj) bot(p *nPlayer) (string, int64) {
+	i := g.idx(p)
+	t := nbjTotal(g.cs[i])
+	switch {
+	case len(g.cs[i]) == 2 && (t == 10 || t == 11) && p.chips >= g.bet[i]:
+		return "double", 0
+	case t < 17:
+		return "hit", 0
+	}
+	return "stand", 0
+}
