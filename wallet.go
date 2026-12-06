@@ -18,7 +18,7 @@ func (a *App) track() {
 		a.rsb += b
 		a.rsg += -d - b
 	case d > 0:
-		a.rret += d
+		a.rret = sumS(a.rret, d)
 	}
 }
 
@@ -46,11 +46,12 @@ func blueBack(sb, st, ret int64) int64 {
 	if ret >= st {
 		return sb
 	}
-	return ret * sb / st
+	return int64(float64(ret) / float64(st) * float64(sb))
 }
 
 // account runs once a frame.
 func (a *App) account() {
+	a.capBal()
 	switch a.scene.(type) {
 	case *Menu, *Shop:
 		// nothing is staked here; shop spending is green only

@@ -281,7 +281,7 @@ func (b *BetSel) ui(a *App, on bool) {
 	} else if on && !b.ok(a) && b.amt <= a.bal {
 		txt("table minimum "+fmtN(tbl().minBet), 34+txtW("Bet: "+fmtN(b.amt), 30)+14, 600, 17, rgb(255, 200, 90), -1)
 	}
-	slots := tray(a.bal + b.amt)
+	slots := tray(sumS(a.bal, b.amt))
 	for _, t := range slots {
 		x, y, d := t.x, t.y, t.d
 		afford := a.bal-b.amt >= d

@@ -189,10 +189,10 @@ func (g *TCP) tAward(a *App, ws []int, shown bool) {
 		net -= g.ppBet
 		pc := eval3(cardsOf(me.cs)) >> 16
 		if m := []int64{0, 1, 4, 6, 30, 40}[pc]; m > 0 && !me.folded {
-			a.bal += g.ppBet * (m + 1)
-			net += g.ppBet * (m + 1)
-			g.ppNet = g.ppBet * m
-			g.lines = append(g.lines, "Pair Plus +"+fmtN(g.ppBet*m))
+			a.bal += mulS(g.ppBet, m+1)
+			net += mulS(g.ppBet, m+1)
+			g.ppNet = mulS(g.ppBet, m)
+			g.lines = append(g.lines, "Pair Plus +"+fmtN(mulS(g.ppBet, m)))
 		} else {
 			g.lines = append(g.lines, "Pair Plus loses")
 		}

@@ -780,3 +780,30 @@ func TestLuckTries(t *testing.T) {
 		}
 	}
 }
+
+func TestMoneyCap(t *testing.T) {
+	if mulS(maxCash, 35) != maxCash || mulS(4e18, 3) != maxCash || mulS(100, 35) != 3500 || mulS(5, 0) != 0 {
+		t.Fatal("mulS")
+	}
+	if sumS(maxCash, maxCash, 5) != maxCash || sumS(1, 2, 3) != 6 {
+		t.Fatal("sumS")
+	}
+	if cashF(1e30) != maxCash || cashF(-5) != 0 || cashF(1234.9) != 1234 {
+		t.Fatal("cashF")
+	}
+	if blueBack(7500, 8e18, 4e18) != 3750 {
+		t.Fatal("blueBack overflowed")
+	}
+	a := &App{}
+	a.lastBal, a.bal = 8e18, 8e18
+	a.bal += maxCash // wraps negative
+	a.capBal()
+	if a.bal != maxCash {
+		t.Fatal("wrapped balance not caught:", a.bal)
+	}
+	a.lastBal, a.bal = 100, -50 // a small negative is not an overflow
+	a.capBal()
+	if a.bal != -50 {
+		t.Fatal("capBal too eager")
+	}
+}

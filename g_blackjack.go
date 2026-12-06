@@ -260,15 +260,15 @@ func (g *BJ) settle(a *App) {
 		case pt > 21:
 			h.res = "Bust"
 		case pBJ && !dBJ:
-			ret += h.bet + h.bet*3/2
+			ret = sumS(ret, h.bet, h.bet, h.bet/2)
 			h.res = "Blackjack!"
 		case dBJ && !pBJ:
 			h.res = "Lose"
 		case dt > 21 || pt > dt:
-			ret += 2 * h.bet
+			ret = sumS(ret, h.bet, h.bet)
 			h.res = "Win"
 		case pt == dt:
-			ret += h.bet
+			ret = sumS(ret, h.bet)
 			h.res = "Push"
 		default:
 			h.res = "Lose"

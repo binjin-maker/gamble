@@ -25,7 +25,7 @@ func (c *ChipSel) pos() (float64, float64) {
 
 func (c *ChipSel) ui(a *App, total int64) {
 	otxt("On table: "+fmtN(total), 34, 598, 30, cWhite, -1)
-	c.slots = tray(a.bal + total)
+	c.slots = tray(sumS(a.bal, total))
 	have := false
 	for _, t := range c.slots {
 		have = have || t.d == c.d
@@ -295,7 +295,7 @@ func (g *Roulette) resolve(a *App) {
 	for id, v := range g.bets {
 		wag += v
 		if rlWins(id, n) {
-			ret += v * rlMult(id)
+			ret = sumS(ret, mulS(v, rlMult(id)))
 		}
 	}
 	a.bal += ret
@@ -569,8 +569,8 @@ func (g *Craps) resolve(a *App) {
 	var ret, lost int64
 	pay := func(i int, mult int64) {
 		if mult > 0 {
-			ret += g.bets[i] * mult
-			lost -= g.bets[i] * (mult - 1)
+			ret = sumS(ret, mulS(g.bets[i], mult))
+			lost -= mulS(g.bets[i], mult-1)
 		} else {
 			lost += g.bets[i]
 		}
@@ -799,7 +799,7 @@ func (g *Keno) Frame(a *App) {
 		}
 		a.after(0.4, func() {
 			p, h := g.count()
-			ret := kenoPay[p][h] * g.wag
+			ret := mulS(g.wag, kenoPay[p][h])
 			a.bal += ret
 			if ret == g.wag {
 				g.msg, g.msgC = fmt.Sprintf("%d hits - bet back", h), cWhite
@@ -1028,7 +1028,7 @@ func (g *Slots) resolve(a *App) {
 	case ch == 1:
 		m = 1
 	}
-	ret := m * g.wag
+	ret := mulS(g.wag, m)
 	a.bal += ret
 	g.won = ret > g.wag
 	switch {

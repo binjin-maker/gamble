@@ -95,7 +95,7 @@ func (a *App) augWin(profit int64) {
 	if r := a.augR(1); r > 0 {
 		a.goldN++
 		if a.goldN%goldEvery[r] == 0 {
-			bonus := profit * goldPct[r] / 100
+			bonus := profit/100*goldPct[r] + profit%100*goldPct[r]/100
 			a.bal += bonus
 			a.lastBal += bonus
 			a.say("Gold Augment: +" + fmtN(bonus))

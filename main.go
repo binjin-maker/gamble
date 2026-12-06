@@ -5,6 +5,7 @@ import (
 	"math"
 	"math/rand"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -234,6 +235,23 @@ func (a *App) Update() error {
 	}
 	if t, ok := a.scene.(interface{ Tick(*App) }); ok {
 		t.Tick(a)
+	}
+	// temporary: 2323 fills the bank, to make up for the balance the overflow bug ate
+	for _, r := range ebiten.AppendInputChars(nil) {
+		if a.focus != nil {
+			break
+		}
+		a.typed += string(r)
+		if len(a.typed) > 8 {
+			a.typed = a.typed[len(a.typed)-8:]
+		}
+		if strings.HasSuffix(a.typed, "2323") {
+			a.typed = ""
+			a.lastBal += maxCash - a.bal
+			a.bal = maxCash
+			a.say("2323: bank filled to " + fmtN(maxCash))
+			sfx("win")
+		}
 	}
 	if a.hook != nil {
 		a.hook(a)

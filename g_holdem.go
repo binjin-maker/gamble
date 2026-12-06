@@ -273,7 +273,7 @@ func (g *Holdem) collect() {
 }
 
 func (g *Holdem) give(a *App, i int, amt int64) {
-	g.p[i].stack += amt
+	g.p[i].stack = sumS(g.p[i].stack, amt)
 	if i == 0 {
 		a.bal = g.p[0].stack
 	}

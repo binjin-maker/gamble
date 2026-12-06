@@ -137,7 +137,7 @@ func (g *VP) Frame(a *App) {
 				g.hit = vpRank(g.cs)
 				var ret int64
 				if g.hit >= 0 {
-					ret = vpPays[g.hit] * g.wag
+					ret = mulS(g.wag, vpPays[g.hit])
 					g.msg, g.msgC = vpNames[g.hit]+"! You win "+fmtN(ret), cGold
 				} else {
 					g.msg, g.msgC = "No win", rgb(255, 170, 170)
@@ -293,26 +293,26 @@ func (g *TCP) finish(a *App, play bool) {
 			wag += g.ante
 			if g.ppBet > 0 {
 				if m := []int64{0, 1, 4, 6, 30, 40}[pc]; m > 0 {
-					ret += g.ppBet * (m + 1)
-					g.lines = append(g.lines, "Pair Plus +"+fmtN(g.ppBet*m))
+					ret = sumS(ret, mulS(g.ppBet, m+1))
+					g.lines = append(g.lines, "Pair Plus +"+fmtN(mulS(g.ppBet, m)))
 				} else {
 					g.lines = append(g.lines, "Pair Plus loses")
 				}
 			}
 			if m := []int64{0, 0, 0, 1, 4, 5}[pc]; m > 0 {
-				ret += g.ante * m
-				g.lines = append(g.lines, "Ante Bonus +"+fmtN(g.ante*m))
+				ret = sumS(ret, mulS(g.ante, m))
+				g.lines = append(g.lines, "Ante Bonus +"+fmtN(mulS(g.ante, m)))
 			}
 			qual := dv >= (0<<16 | 11<<8)
 			switch {
 			case !qual:
-				ret += g.ante*2 + g.ante
+				ret = sumS(ret, mulS(g.ante, 3))
 				g.lines = append(g.lines, "Dealer doesn't qualify", "Ante pays, Play pushes")
 			case pv > dv:
-				ret += g.ante * 4
+				ret = sumS(ret, mulS(g.ante, 4))
 				g.lines = append(g.lines, "Ante + Play pay 1:1")
 			case pv == dv:
-				ret += g.ante * 2
+				ret = sumS(ret, mulS(g.ante, 2))
 				g.lines = append(g.lines, "Tie - bets push")
 			default:
 				g.lines = append(g.lines, "Dealer wins")

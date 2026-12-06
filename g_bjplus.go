@@ -557,12 +557,12 @@ func (g *BJPlus) settle(a *App) {
 		case pt > 21:
 			s.res, s.resC = "Bust", rgb(200, 60, 60)
 		case pBJ && !dBJ:
-			ret = s.bet + s.bet*3/2
+			ret = sumS(s.bet, s.bet, s.bet/2)
 			s.res, s.resC = "Blackjack! +"+fmtN(ret-s.bet), rgb(190, 140, 0)
 		case dBJ && !pBJ:
 			s.res, s.resC = "Lose", rgb(200, 60, 60)
 		case dt > 21 || pt > dt:
-			ret = 2 * s.bet
+			ret = sumS(s.bet, s.bet)
 			s.res, s.resC = "Win +"+fmtN(s.bet), rgb(190, 140, 0)
 		case pt == dt:
 			ret = s.bet

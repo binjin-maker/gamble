@@ -135,11 +135,11 @@ func (g *Bac) deal(a *App) {
 			var ret int64
 			switch {
 			case res == g.side && res == 0:
-				ret = g.wag * 2
+				ret = mulS(g.wag, 2)
 			case res == g.side && res == 1:
-				ret = g.wag * 9
+				ret = mulS(g.wag, 9)
 			case res == g.side && res == 2:
-				ret = g.wag + g.wag*19/20
+				ret = sumS(g.wag, g.wag/20*19+g.wag%20*19/20)
 			case res == 1:
 				ret = g.wag
 			}
@@ -202,7 +202,7 @@ func (g *War) Frame(a *App) {
 				p, dd := rankOf(g.pl[0].c), rankOf(g.dl[0].c)
 				switch {
 				case p > dd:
-					g.end(a, g.wag*2)
+					g.end(a, mulS(g.wag, 2))
 				case p < dd:
 					g.end(a, 0)
 				default:
@@ -237,7 +237,7 @@ func (g *War) Frame(a *App) {
 			a.after(0.6, func() {
 				g.raise = g.pend
 				if rankOf(g.pl[1].c) >= rankOf(g.dl[1].c) {
-					g.end(a, g.wag+g.raise*2)
+					g.end(a, sumS(g.wag, mulS(g.raise, 2)))
 				} else {
 					g.end(a, 0)
 				}
@@ -295,7 +295,7 @@ func (g *HiLo) Frame(a *App) {
 		txt("Guess right to grow the pot. Cash out any time. Aces are high.", 640, 360, 20, rgba(255, 255, 255, 150), 0)
 	}
 	if g.phase == 1 {
-		otxt("Pot: "+fmtN(int64(g.pot)), 640, 130, 44, cGold, 0)
+		otxt("Pot: "+fmtN(cashF(g.pot)), 640, 130, 44, cGold, 0)
 		txt(fmt.Sprintf("Streak: %d", g.wins), 640, 172, 20, cWhite, 0)
 	}
 	banner(g.msg, 500, 34, g.msgC)
@@ -328,8 +328,8 @@ func (g *HiLo) Frame(a *App) {
 			g.guess(a, false, lo)
 		} else if a.button(lbl("Higher", hi), 745, 636, 230, 64, ok && hi > 0) {
 			g.guess(a, true, hi)
-		} else if a.button("Cash Out "+fmtN(int64(g.pot)), 990, 636, 260, 64, ok && g.wins > 0) {
-			ret := int64(g.pot)
+		} else if a.button("Cash Out "+fmtN(cashF(g.pot)), 990, 636, 260, 64, ok && g.wins > 0) {
+			ret := cashF(g.pot)
 			a.bal += ret
 			g.msg, g.msgC = "Cashed out "+fmtN(ret)+"!", cGold
 			a.outcome(ret - g.wag)
@@ -354,7 +354,7 @@ func (g *HiLo) guess(a *App, higher bool, m float64) {
 		case r == prev:
 			g.msg, g.msgC = "Same rank - push, go again", cWhite
 		case (r > prev) == higher:
-			g.pot = math.Max(g.pot*m, g.pot+1)
+			g.pot = math.Min(float64(maxCash), math.Max(g.pot*m, g.pot+1))
 			g.wins++
 			sfx("win")
 		default:
@@ -494,11 +494,11 @@ func (g *RedDog) third(a *App, d *Deck, spread int) {
 		lo, hi := min(r0, r1), max(r0, r1)
 		switch {
 		case spread == 0 && r == r0:
-			g.end(a, g.wag*12)
+			g.end(a, mulS(g.wag, 12))
 		case spread == 0:
 			g.end(a, g.wag)
 		case r > lo && r < hi:
-			g.end(a, g.wag*(1+rdPay(spread)))
+			g.end(a, mulS(g.wag, 1+rdPay(spread)))
 		default:
 			g.end(a, 0)
 		}

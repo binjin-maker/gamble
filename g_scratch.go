@@ -203,7 +203,7 @@ func (g *Scratch) finish(a *App) {
 			}
 		}
 	}
-	ret := g.win * g.price
+	ret := mulS(g.price, g.win)
 	a.bal += ret
 	switch {
 	case g.win >= 100:
