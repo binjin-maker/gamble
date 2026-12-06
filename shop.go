@@ -147,6 +147,7 @@ func (s *Shop) Frame(a *App) {
 		}
 		return
 	}
+	txt("Hover over an effect to see it", 36, 707, 14, rgba(255, 255, 255, 170), -1)
 	for i, e := range effects {
 		if i/21 != s.page {
 			continue
@@ -155,10 +156,15 @@ func (s *Shop) Frame(a *App) {
 		x, y := 36+float64(k%7)*174, 142+float64(k/7)*186
 		eq := a.fx == i
 		shopTile(fmt.Sprint("shopfx|", i, eq), x, y, fw, fh, eq, e.name)
-		t := a.now*2.6 + float64(i)
-		cx, cy := x+fw/2+math.Cos(t)*52, y+54+math.Sin(t*2)*20
+		// only the effect under the mouse plays: a whole page of them at once is too much to look at
+		cx, cy := x+fw/2, y+54
+		hov := a.mx >= x && a.mx < x+fw && a.my >= y && a.my < y+fh
+		if hov {
+			t := a.now*2.6 + float64(i)
+			cx, cy = x+fw/2+math.Cos(t)*52, y+54+math.Sin(t*2)*20
+		}
 		// only move the trail's tail once the chip has travelled far enough to leave one
-		if !s.init {
+		if !s.init || !hov {
 			s.px[i], s.py[i] = cx, cy
 		} else if math.Hypot(cx-s.px[i], cy-s.py[i]) >= 3 {
 			a.trailFx(i, s.px[i], s.py[i], cx, cy)
