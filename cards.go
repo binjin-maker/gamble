@@ -282,6 +282,7 @@ func (b *BetSel) ui(a *App, on bool) {
 		txt("table minimum "+fmtN(tbl().minBet), 34+txtW("Bet: "+fmtT(b.amt), 30)+14, 600, 17, rgb(255, 200, 90), -1)
 	}
 	slots := tray(sumS(a.bal, b.amt))
+	a.technoUI()
 	for _, t := range slots {
 		x, y, d := t.x, t.y, t.d
 		afford := a.bal-b.amt >= d
@@ -296,7 +297,7 @@ func (b *BetSel) ui(a *App, on bool) {
 		if !afford {
 			chipGrey(x, y, t.r, d)
 		} else {
-			chip(x, y, t.r, d, true)
+			t.draw(x, y)
 			if !on {
 				sprite(fmt.Sprint("chipdim", t.r), x-30, y-30, 60, 60, func() { circle(30, 30, t.r+1, rgba(0, 40, 10, 150)) })
 			}

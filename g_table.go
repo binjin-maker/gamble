@@ -26,6 +26,7 @@ func (c *ChipSel) pos() (float64, float64) {
 func (c *ChipSel) ui(a *App, total Cash) {
 	otxt("On table: "+fmtN(total), 34, 598, 30, cWhite, -1)
 	c.slots = tray(sumS(a.bal, total))
+	a.technoUI()
 	have := false
 	for _, t := range c.slots {
 		have = have || t.d == c.d
@@ -49,7 +50,7 @@ func (c *ChipSel) ui(a *App, total Cash) {
 			y -= 6
 			sprite(fmt.Sprint("selring", t.r), x-32, y-32, 64, 64, func() { circle(32, 32, t.r+4, cGold) })
 		}
-		chip(x, y, t.r, d, true)
+		t.draw(x, y)
 		if hov && a.click {
 			c.d = d
 			sfx("chip")

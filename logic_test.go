@@ -816,3 +816,16 @@ func TestBigMoney(t *testing.T) {
 		}
 	}
 }
+
+func TestParseCash(t *testing.T) {
+	for s, want := range map[string]Cash{"2500": 2500, "1,000,000": 1e6, "5e20": 5e20, "2.5Qi": 2.5e18, "3sx": 3e21, "40k": 40000, "7Q": 7e15, "1.9": 1} {
+		if got, ok := parseCash(s); !ok || got != want {
+			t.Fatalf("parseCash(%q) = %v %v", s, float64(got), ok)
+		}
+	}
+	for _, s := range []string{"", "abc", "0", "-5", "1e999", "qi"} {
+		if _, ok := parseCash(s); ok {
+			t.Fatalf("parseCash(%q) should fail", s)
+		}
+	}
+}

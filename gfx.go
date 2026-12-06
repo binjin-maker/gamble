@@ -1372,7 +1372,51 @@ var iceClock float64
 
 // ---- chips ----
 
-var chipDenoms = []Cash{1, 5, 25, 100, 500, 1000, 5000, 10000, 100000, 1000000, 10000000, 50000000, 100000000, 500000000, 1000000000, 1000000000000000} // 1Q is the biggest chip there is
+var chipDenoms = []Cash{1, 5, 25, 100, 500, 1000, 5000, 10000, 100000, 1000000, 10000000, 50000000, 100000000, 500000000, 1000000000}
+
+// technoVal is what the Techno Chip is worth: whatever you type in beside the tray.
+var technoVal Cash = 1e15
+
+func stdChip(d Cash) bool {
+	for _, c := range chipDenoms {
+		if c == d {
+			return true
+		}
+	}
+	return false
+}
+
+// parseCash reads an amount typed by hand: 2500, 1,000,000, 5e20, 2.5Qi.
+func parseCash(s string) (Cash, bool) {
+	s = strings.ToLower(strings.NewReplacer(",", "", " ", "", "_", "").Replace(s))
+	mult := 1.0
+	for _, u := range []struct {
+		s string
+		v float64
+	}{{"qi", 1e18}, {"sx", 1e21}, {"sp", 1e24}, {"oc", 1e27}, {"no", 1e30}, {"dc", 1e33}, {"k", 1e3}, {"m", 1e6}, {"b", 1e9}, {"t", 1e12}, {"q", 1e15}} {
+		if strings.HasSuffix(s, u.s) {
+			s, mult = strings.TrimSuffix(s, u.s), u.v
+			break
+		}
+	}
+	f, err := strconv.ParseFloat(s, 64)
+	if f *= mult; err != nil || math.IsNaN(f) || f < 1 || f > float64(maxCash) {
+		return 0, false
+	}
+	return whole(f), true
+}
+
+// technoUI is the box where you set the Techno Chip's value.
+func (a *App) technoUI() {
+	txt("Techno Chip value", 348, 667, 13, rgb(120, 240, 255), -1)
+	if a.field(&a.technoS, 346, 677, 124, 27, 14, fmtT(technoVal)) {
+		a.focus = nil
+	}
+	if v, ok := parseCash(a.technoS); ok && v != technoVal {
+		technoVal = v
+		a.save()
+	}
+}
 
 // the size of a chip in the tray
 const trayR = 18
@@ -1380,9 +1424,21 @@ const trayR = 18
 type traySlot struct {
 	d       Cash
 	x, y, r float64
+	techno  bool
 }
 
-// tray is the rack of chips you bet with: two rows of eight, every chip in the game.
+func (t traySlot) draw(x, y float64) {
+	if !t.techno {
+		chip(x, y, t.r, t.d, true)
+		return
+	}
+	r := t.r
+	sprite(fmt.Sprint("techno|", r, t.d), x-r-1, y-r-1, 2*r+2, 2.2*r+2, func() { chipTechno(r+1, r+1, r, t.d, true) })
+	chipTwinkle(x, y, r)
+}
+
+// tray is the rack of chips you bet with: two rows of eight, every chip in the game, with the
+// Techno Chip last.
 func tray(bal Cash) []traySlot {
 	var out []traySlot
 	x, y := 22.0, 646.0
@@ -1390,16 +1446,13 @@ func tray(bal Cash) []traySlot {
 		if i == 8 { // second row
 			x, y = 22, 692
 		}
-		out = append(out, traySlot{d, x + trayR, y, trayR})
+		out = append(out, traySlot{d, x + trayR, y, trayR, false})
 		x += 2*trayR + 4
 	}
-	return out
+	return append(out, traySlot{technoVal, x + trayR, y, trayR, true})
 }
 
 func chipLabel(d Cash) string {
-	if d >= 1000000000000000 {
-		return fmt.Sprint(idiv(d, 1000000000000000), "Q")
-	}
 	if d >= 1000000000000 {
 		return fmt.Sprint(idiv(d, 1000000000000), "T")
 	}
@@ -1462,6 +1515,10 @@ func chipTwinkle(x, y, r float64) {
 }
 
 func chipRaw(x, y, r float64, d Cash, label bool) {
+	if !stdChip(d) {
+		chipTechno(x, y, r, d, label)
+		return
+	}
 	switch {
 	case d >= 50000000:
 		chipHuge(x, y, r, d, label)
@@ -1634,8 +1691,6 @@ func chipHuge(x, y, r float64, d Cash, label bool) {
 	rim, body, ink := rgb(60, 220, 200), rgb(4, 60, 66), col(cWhite) // 50M: teal
 	bands := 0
 	switch {
-	case d >= 1000000000000000: // 1Q: pearl and gold with a triple spectrum
-		rim, body, ink, bands = rgb(255, 214, 90), rgb(255, 250, 240), rgb(150, 40, 110), 3
 	case d >= 1000000000: // 1B: black with a double spectrum
 		rim, body, ink, bands = cWhite, rgb(6, 6, 10), cWhite, 2
 	case d >= 500000000: // 500M: white gold
@@ -1651,9 +1706,6 @@ func chipHuge(x, y, r float64, d Cash, label bool) {
 	ring(x, y, r*0.74, r*0.04, rim)
 	for b := 0; b < bands; b++ {
 		r0 := 0.6 - float64(b)*0.1
-		if bands == 3 {
-			r0 = 0.64 - float64(b)*0.07
-		}
 		for i := 0; i < 24; i++ {
 			a0, a1 := float64(i)*2*math.Pi/24, float64(i+1)*2*math.Pi/24
 			wedge(x, y, r*r0, r*(r0+0.1), a0, a1, hsv(float64(i)/24+float64(b)*0.5))
@@ -1665,6 +1717,40 @@ func chipHuge(x, y, r float64, d Cash, label bool) {
 	star(x, y+r*0.35, r*0.08, rim)
 	if label {
 		chipText(chipLabel(d), x, y, r, ink)
+	}
+}
+
+// chipTechno: black glass with neon traces. It is worth whatever you set it to.
+func chipTechno(x, y, r float64, d Cash, label bool) {
+	cy, mg := rgb(60, 240, 255), rgb(255, 70, 220)
+	circle(x, y+r*0.1, r, rgba(0, 0, 0, 110))
+	circle(x, y, r, cy)
+	circle(x, y, r*0.93, rgb(6, 8, 18))
+	for i := 0; i < 12; i++ {
+		a := float64(i) * math.Pi / 6
+		c := cy
+		if i%2 == 1 {
+			c = mg
+		}
+		x0, y0 := x+r*0.9*math.Cos(a), y+r*0.9*math.Sin(a)
+		x1, y1 := x+r*0.72*math.Cos(a), y+r*0.72*math.Sin(a)
+		line(x0, y0, x1, y1, r*0.05, c)
+		x2, y2 := x+r*0.62*math.Cos(a+0.26), y+r*0.62*math.Sin(a+0.26)
+		line(x1, y1, x2, y2, r*0.05, c)
+		circle(x2, y2, r*0.045, c)
+	}
+	ring(x, y, r*0.56, r*0.05, mg)
+	circle(x, y, r*0.52, rgb(10, 16, 34))
+	if label {
+		s := fmtT(d)
+		if d >= 1e6 {
+			s = shortN(float64(d))
+		}
+		sz := r * 0.5
+		if tw := txtW(s, sz); tw > r*0.92 {
+			sz *= r * 0.92 / tw
+		}
+		txt(s, x, y, sz, cy, 0)
 	}
 }
 
@@ -1775,6 +1861,10 @@ var btnKinds = []struct {
 	words      []string
 	edge, body col
 }{
+	// the two menu settings
+	{[]string{"Luck: on"}, rgb(110, 230, 90), rgb(22, 74, 10)},
+	{[]string{"Luck: off"}, rgb(150, 150, 150), rgb(52, 52, 52)},
+	{[]string{"Short numbers"}, rgb(120, 150, 255), rgb(26, 30, 96)},
 	// go ahead: start a round, take a card, stay in
 	{[]string{"Deal", "Start", "Play", "Spin", "Roll", "Hit", "Draw", "Call", "Check", "Higher", "Rebet", "Reveal", "Go to War", "Join", "Open table", "Host", "Apply", "Got it", "Quick Pick", "Next", "Continue", "Again", "Resume"}, rgb(70, 200, 105), rgb(10, 66, 30)},
 	// back out or destroy

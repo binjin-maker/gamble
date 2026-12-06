@@ -43,6 +43,7 @@ type App struct {
 	toast    string
 	toastT   float64
 	typed    string
+	technoS  string // what is typed in the Techno Chip box
 	savedB   Cash
 	savedS   bool
 	off      *ebiten.Image

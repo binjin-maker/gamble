@@ -24,6 +24,7 @@ type saveData struct {
 	GoldN   int      `json:"gold_n"`
 	Short   bool     `json:"short_numbers"`
 	NoLuck  bool     `json:"no_luck"`
+	Techno  float64  `json:"techno_chip"`
 }
 
 func savePath() string {
@@ -79,6 +80,9 @@ func (a *App) load() {
 			a.pulse, a.goldN = max(0, min(99, s.Pulse)), max(0, s.GoldN)
 			shortNums = s.Short
 			noLuck = s.NoLuck
+			if s.Techno >= 1 {
+				technoVal = Cash(s.Techno)
+			}
 		}
 	}
 	a.savedB, a.savedS, a.savedBl = a.bal, a.sound, a.blue
@@ -103,6 +107,6 @@ func (a *App) save() {
 	for k := range a.ownedFx {
 		ofx = append(ofx, k)
 	}
-	b, _ := json.Marshal(saveData{a.bal, a.sound, seen, a.skin, owned, a.fx, ofx, a.luckLv, a.blue, a.name, a.grace, a.aug[:], a.slots[:], a.pulse, a.goldN, shortNums, noLuck})
+	b, _ := json.Marshal(saveData{a.bal, a.sound, seen, a.skin, owned, a.fx, ofx, a.luckLv, a.blue, a.name, a.grace, a.aug[:], a.slots[:], a.pulse, a.goldN, shortNums, noLuck, float64(technoVal)})
 	os.WriteFile(p, b, 0o644)
 }
