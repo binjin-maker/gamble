@@ -3,7 +3,7 @@ package main
 import "fmt"
 
 // outcomeS is outcome() without the chips flying to your balance (pot games fly their own).
-func (a *App) outcomeS(net int64) {
+func (a *App) outcomeS(net Cash) {
 	switch {
 	case net >= 500:
 		sfx("bigwin")
@@ -14,7 +14,7 @@ func (a *App) outcomeS(net int64) {
 	}
 }
 
-func (a *App) outcome(net int64) {
+func (a *App) outcome(net Cash) {
 	if net > 0 {
 		i := 0
 		for _, c := range pileCols(net) {
@@ -34,7 +34,7 @@ func (a *App) outcome(net int64) {
 	}
 }
 
-func netMsg(net int64) (string, col) {
+func netMsg(net Cash) (string, col) {
 	switch {
 	case net > 0:
 		return "You win " + fmtN(net) + "!", cGold
@@ -46,7 +46,7 @@ func netMsg(net int64) (string, col) {
 
 type bjHand struct {
 	cs  []*vcard
-	bet int64
+	bet Cash
 	res string
 }
 
@@ -251,7 +251,7 @@ func (g *BJ) settle(a *App) {
 	}
 	dt := bjTotal(g.dealer)
 	dBJ := len(g.dealer) == 2 && dt == 21
-	var ret, wag int64
+	var ret, wag Cash
 	for _, h := range g.hands {
 		pt := bjTotal(h.cs)
 		pBJ := len(h.cs) == 2 && pt == 21 && len(g.hands) == 1
@@ -260,7 +260,7 @@ func (g *BJ) settle(a *App) {
 		case pt > 21:
 			h.res = "Bust"
 		case pBJ && !dBJ:
-			ret = sumS(ret, h.bet, h.bet, h.bet/2)
+			ret = sumS(ret, h.bet, h.bet, idiv(h.bet, 2))
 			h.res = "Blackjack!"
 		case dBJ && !pBJ:
 			h.res = "Lose"

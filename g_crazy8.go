@@ -11,13 +11,13 @@ import (
 
 type c8Seat struct {
 	name  string
-	stack int64
+	stack Cash
 	cs    []*vcard
 	x, y  float64
 	me    bool
 	say   string
 	sayT  float64
-	won   int64
+	won   Cash
 }
 
 type Crazy8 struct {
@@ -33,13 +33,13 @@ type Crazy8 struct {
 	passes   int
 	choosing *vcard
 	waiting  bool
-	pot      int64
-	potV     int64
-	ante     int64
+	pot      Cash
+	potV     Cash
+	ante     Cash
 	msg      string
 	msgC     col
-	voided   int64
-	rebuys   int64
+	voided   Cash
+	rebuys   Cash
 }
 
 const (
@@ -71,7 +71,7 @@ func (g *Crazy8) playable(c Card) bool {
 	return rankOf(c) == 6 || suitOf(c) == g.suit || rankOf(c) == rankOf(g.top())
 }
 
-func (g *Crazy8) put(a *App, i int, amt int64, delay float64) {
+func (g *Crazy8) put(a *App, i int, amt Cash, delay float64) {
 	s := g.s[i]
 	fx, fy := s.x, s.y+30
 	if s.me {
@@ -295,8 +295,8 @@ func (g *Crazy8) blocked(a *App) {
 }
 
 func (g *Crazy8) finish(a *App, ws []int, stuck bool) {
-	sh := g.pot / int64(len(ws))
-	g.voided += g.pot - sh*int64(len(ws))
+	sh := idiv(g.pot, Cash(len(ws)))
+	g.voided += g.pot - sh*Cash(len(ws))
 	for _, i := range ws {
 		g.s[i].won = sh
 		a.potTo(640, 112, g.s[i].x, g.s[i].y+30, sh, g.s[i].me)

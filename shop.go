@@ -7,7 +7,7 @@ import (
 
 type Shop struct {
 	tab    int
-	px, py [40]float64
+	px, py [64]float64
 	page   int
 	init   bool
 }
@@ -43,7 +43,7 @@ func shopTile(key string, x, y, w, h float64, eq bool, name string) {
 }
 
 // shopBuy draws the Equipped / Equip / Buy control; returns 1 to equip, 2 when bought.
-func (a *App) shopBuy(x, y, w, h float64, own, eq bool, price int64) int {
+func (a *App) shopBuy(x, y, w, h float64, own, eq bool, price Cash) int {
 	switch {
 	case eq:
 		pill("Equipped", x+w/2, y+h-30, 20, cGold, cBlack)
@@ -54,7 +54,7 @@ func (a *App) shopBuy(x, y, w, h float64, own, eq bool, price int64) int {
 		}
 	default:
 		bw := min(200, w-16)
-		if a.button("Buy  "+fmtN(price), x+w/2-bw/2, y+h-52, bw, 44, a.green() >= price) {
+		if a.button("Buy  "+fmtT(price), x+w/2-bw/2, y+h-52, bw, 44, a.green() >= price) {
 			a.bal -= price
 			sfx("bigwin")
 			return 2
@@ -73,7 +73,7 @@ func (s *Shop) Frame(a *App) {
 		if s.tab == i {
 			pill(n, x+92, 110, 22, cGold, cBlack)
 		} else if a.button(n, x, 88, 184, 44, true) {
-			s.tab = i
+			s.tab, s.page = i, 0
 			a.parts = nil
 			s.init = false
 		}
@@ -84,14 +84,6 @@ func (s *Shop) Frame(a *App) {
 	}
 	if a.button("Wipe Data", 1096, 92, 150, 36, true) {
 		a.confirm, a.quitAsk, a.wipeAsk = true, false, true
-	}
-	sl := "Shorten numbers: off"
-	if shortNums {
-		sl = "Shorten numbers: on"
-	}
-	if a.button(sl, 36, 697, 200, 21, true) {
-		shortNums = !shortNums
-		a.save()
 	}
 	if a.blue > 0 {
 		txt("The shop only takes green buckaroos. Blue starting money stays at the tables.", 640, 707, 14, rgb(150, 205, 255), 0)
@@ -105,10 +97,26 @@ func (s *Shop) Frame(a *App) {
 		return
 	}
 	const fw, fh = 164.0, 178.0
+	// both lists come 21 to a page: three rows of seven
+	pages := (len(effects) + 20) / 21
+	if s.tab == 0 {
+		pages = (len(skins) + 20) / 21
+	}
+	if a.button("<", 3, 380, 29, 70, s.page > 0) {
+		s.page--
+		a.parts, s.init = nil, false
+	}
+	if a.button(">", 1248, 380, 29, 70, s.page < pages-1) {
+		s.page++
+		a.parts, s.init = nil, false
+	}
+	txt(fmt.Sprintf("page %d / %d", s.page+1, pages), 1244, 707, 14, rgba(255, 255, 255, 170), 1)
 	if s.tab == 0 {
 		for i, k := range skins {
-			// three shorter rows of seven
-			x, y := 36+float64(i%7)*174, 142+float64(i/7)*186
+			if i/21 != s.page {
+				continue
+			}
+			x, y := 36+float64(i%7)*174, 142+float64(i%21/7)*186
 			eq := a.skin == i
 			shopTile(fmt.Sprint("shop|", i, eq), x, y, fw, fh, eq, k.name)
 			drawCardS(i, 52, x+fw/2-32, y+54, 0.38, -0.12, 1, 1)
@@ -139,17 +147,6 @@ func (s *Shop) Frame(a *App) {
 		}
 		return
 	}
-	// effects: 21 to a page
-	pages := (len(effects) + 20) / 21
-	if a.button("<", 3, 380, 29, 70, s.page > 0) {
-		s.page--
-		a.parts, s.init = nil, false
-	}
-	if a.button(">", 1248, 380, 29, 70, s.page < pages-1) {
-		s.page++
-		a.parts, s.init = nil, false
-	}
-	txt(fmt.Sprintf("page %d / %d", s.page+1, pages), 1244, 707, 14, rgba(255, 255, 255, 170), 1)
 	for i, e := range effects {
 		if i/21 != s.page {
 			continue
@@ -183,7 +180,7 @@ func (s *Shop) Frame(a *App) {
 	s.init = true
 }
 
-func upgradeTile(a *App, x float64, key, name string, lv, maxLv int, now, next string, price int64, art func(), blurb []string) bool {
+func upgradeTile(a *App, x float64, key, name string, lv, maxLv int, now, next string, price Cash, art func(), blurb []string) bool {
 	const w, h, y = 520.0, 420.0, 160.0
 	sprite(fmt.Sprint("upg|", key, lv), x-4, y-4, w+8, h+14, func() {
 		rrect(4, 10, w, h, 18, rgba(0, 0, 0, 80))
@@ -220,7 +217,7 @@ func upgradeTile(a *App, x float64, key, name string, lv, maxLv int, now, next s
 
 func (s *Shop) upgrades(a *App) {
 	lv := a.luckLv
-	next, price := "", int64(0)
+	next, price := "", Cash(0)
 	if lv+1 < len(luckLevels) {
 		next, price = fmt.Sprintf("+%d%% luck", luckLevels[lv+1].pct), luckLevels[lv+1].price
 	}

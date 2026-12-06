@@ -322,4 +322,12 @@ func (m *Menu) Frame(a *App) {
 	}
 	txt(s, 43, 690, 16, rgba(255, 255, 255, 150), -1)
 	txt("F11 fullscreen", 1237, 690, 16, rgba(255, 255, 255, 150), 1)
+	sl := "Short numbers: off"
+	if shortNums {
+		sl = "Short numbers: on"
+	}
+	if a.button(sl, 334, 32, 176, 30, true) {
+		shortNums = !shortNums
+		a.save()
+	}
 }

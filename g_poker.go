@@ -5,7 +5,7 @@ import "fmt"
 // ---------- Video Poker (Jacks or Better) ----------
 
 var vpNames = []string{"Royal Flush", "Straight Flush", "Four of a Kind", "Full House", "Flush", "Straight", "Three of a Kind", "Two Pair", "Jacks or Better"}
-var vpPays = []int64{800, 50, 25, 9, 6, 4, 3, 2, 1}
+var vpPays = []Cash{800, 50, 25, 9, 6, 4, 3, 2, 1}
 
 type VP struct {
 	bet   BetSel
@@ -15,7 +15,7 @@ type VP struct {
 	hit   int
 	msg   string
 	msgC  col
-	wag   int64
+	wag   Cash
 	deck  *Deck
 }
 
@@ -135,7 +135,7 @@ func (g *VP) Frame(a *App) {
 			}
 			a.after(0.5, func() {
 				g.hit = vpRank(g.cs)
-				var ret int64
+				var ret Cash
 				if g.hit >= 0 {
 					ret = mulS(g.wag, vpPays[g.hit])
 					g.msg, g.msgC = vpNames[g.hit]+"! You win "+fmtN(ret), cGold
@@ -160,8 +160,8 @@ type TCP struct {
 	phase  int
 	msg    string
 	msgC   col
-	ante   int64
-	ppBet  int64
+	ante   Cash
+	ppBet  Cash
 	lines  []string
 	played bool
 
@@ -169,10 +169,10 @@ type TCP struct {
 	nb             int
 	seats          []*pSeat
 	turn, btn      int
-	pot, potV      int64
+	pot, potV      Cash
 	twait          bool
-	voided, rebuys int64
-	ppNet          int64
+	voided, rebuys Cash
+	ppNet          Cash
 }
 
 func newTCP(a *App) Scene { return &TCP{bet: BetSel{}, nb: 3, turn: -1} }
@@ -284,7 +284,7 @@ func (g *TCP) finish(a *App, play bool) {
 	}
 	a.after(0.7, func() {
 		wag := g.ante + g.ppBet
-		var ret int64
+		var ret Cash
 		pv, dv := eval3(cardsOf(g.pl)), eval3(cardsOf(g.dl))
 		pc := pv >> 16
 		if !play {
@@ -292,14 +292,14 @@ func (g *TCP) finish(a *App, play bool) {
 		} else {
 			wag += g.ante
 			if g.ppBet > 0 {
-				if m := []int64{0, 1, 4, 6, 30, 40}[pc]; m > 0 {
+				if m := []Cash{0, 1, 4, 6, 30, 40}[pc]; m > 0 {
 					ret = sumS(ret, mulS(g.ppBet, m+1))
 					g.lines = append(g.lines, "Pair Plus +"+fmtN(mulS(g.ppBet, m)))
 				} else {
 					g.lines = append(g.lines, "Pair Plus loses")
 				}
 			}
-			if m := []int64{0, 0, 0, 1, 4, 5}[pc]; m > 0 {
+			if m := []Cash{0, 0, 0, 1, 4, 5}[pc]; m > 0 {
 				ret = sumS(ret, mulS(g.ante, m))
 				g.lines = append(g.lines, "Ante Bonus +"+fmtN(mulS(g.ante, m)))
 			}

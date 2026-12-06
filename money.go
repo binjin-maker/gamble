@@ -1,47 +1,42 @@
 package main
 
-// The bank tops out at nine quintillion. An int64 wraps round to a negative number a little
-// past that, so every payout goes through these helpers, which stop at the cap instead.
-const maxCash int64 = 9000000000000000000
+import "math"
 
-// sumS adds amounts of money, stopping at the cap.
-func sumS(xs ...int64) int64 {
-	var t int64
+// Cash is every amount of money in the game. It is a float so a bankroll can grow far past
+// what a whole-number type holds; amounts stay whole numbers until they get astronomically big.
+type Cash float64
+
+// maxCash only guards against the number type itself running out. Nobody gets here.
+const maxCash Cash = 1e300
+
+// idiv and imod are whole-number division and remainder, as money needs them.
+func idiv(a, b Cash) Cash { return Cash(math.Trunc(float64(a / b))) }
+func imod(a, b Cash) Cash { return Cash(math.Mod(float64(a), float64(b))) }
+
+// whole drops any fraction of a chip.
+func whole(f float64) Cash { return Cash(math.Trunc(f)) }
+
+func sumS(xs ...Cash) Cash {
+	var t Cash
 	for _, x := range xs {
-		if x > maxCash-t {
-			return maxCash
-		}
 		t += x
 	}
-	return t
+	return min(t, maxCash)
 }
 
-// mulS multiplies a stake by a payout, stopping at the cap.
-func mulS(x, m int64) int64 {
+func mulS(x, m Cash) Cash {
 	if x <= 0 || m <= 0 {
 		return 0
 	}
-	if x > maxCash/m {
-		return maxCash
-	}
-	return x * m
+	return min(x*m, maxCash)
 }
 
-// cashF turns a running pot kept as a float back into money.
-func cashF(f float64) int64 {
-	if f >= float64(maxCash) {
-		return maxCash
-	}
-	if f < 0 {
-		return 0
-	}
-	return int64(f)
-}
+// cashF turns a running pot kept as a plain float into money.
+func cashF(f float64) Cash { return max(0, min(whole(f), maxCash)) }
 
-// capBal keeps the bank at or under the cap, catching a balance that wrapped on the way.
+// capBal keeps the balance a real number.
 func (a *App) capBal() {
-	if a.bal > maxCash || (a.bal < 0 && a.lastBal > maxCash/64) {
+	if f := float64(a.bal); math.IsNaN(f) || a.bal > maxCash {
 		a.bal = maxCash
-		a.say("The bank is full: " + fmtN(maxCash) + " is the most there is")
 	}
 }

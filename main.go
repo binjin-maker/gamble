@@ -5,7 +5,6 @@ import (
 	"math"
 	"math/rand"
 	"os"
-	"strings"
 	"time"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -30,7 +29,7 @@ type Queue struct {
 type App struct {
 	scene Scene
 	menu  *Menu
-	bal   int64
+	bal   Cash
 	sound bool
 
 	mx, my            float64
@@ -44,7 +43,7 @@ type App struct {
 	toast    string
 	toastT   float64
 	typed    string
-	savedB   int64
+	savedB   Cash
 	savedS   bool
 	off      *ebiten.Image
 	hook     func(a *App)
@@ -70,11 +69,11 @@ type App struct {
 	goldN    int    // wins counted by the Gold augment
 	coinUsed bool
 	crate    *crateSpin
-	blue     int64 // starting money inside bal
-	lastBal  int64
-	rsb, rsg int64 // this round's stake: blue part, green part
-	rret     int64 // returned so far this round
-	savedBl  int64
+	blue     Cash // starting money inside bal
+	lastBal  Cash
+	rsb, rsg Cash // this round's stake: blue part, green part
+	rret     Cash // returned so far this round
+	savedBl  Cash
 	title    string
 	skin     int
 	owned    map[int]bool
@@ -103,7 +102,7 @@ func (a *App) runQueue() {
 }
 
 type flyChip struct {
-	d              int64
+	d              Cash
 	px, py         float64
 	noFx           bool
 	fx             int // someone else's move effect (online)
@@ -121,7 +120,7 @@ func (f *flyChip) by(name string, me bool) {
 	}
 }
 
-func (a *App) fly(d int64, x0, y0, x1, y1, r0, r1, delay float64, land func()) *flyChip {
+func (a *App) fly(d Cash, x0, y0, x1, y1, r0, r1, delay float64, land func()) *flyChip {
 	dist := math.Hypot(x1-x0, y1-y0)
 	f := &flyChip{d: d, px: x0, py: y0, x0: x0, y0: y0, x1: x1, y1: y1, r0: r0, r1: r1, t0: a.now + delay, dur: 0.22 + dist/2600, land: land}
 	a.flies = append(a.flies, f)
@@ -158,7 +157,7 @@ func (a *App) drawFlies() {
 }
 
 // potTo slides a pot's chips over to whoever won it.
-func (a *App) potTo(x0, y0, x1, y1 float64, amt int64, mine bool) {
+func (a *App) potTo(x0, y0, x1, y1 float64, amt Cash, mine bool) {
 	i := 0
 	for _, c := range pileCols(amt) {
 		for k := 0; k < c.n && i < 12; k++ {
@@ -186,7 +185,7 @@ func (a *App) setScene(s Scene) {
 
 func (a *App) say(s string) { a.toast, a.toastT = s, a.now }
 
-func (a *App) win(n int64) {
+func (a *App) win(n Cash) {
 	a.bal += n
 }
 
@@ -235,23 +234,6 @@ func (a *App) Update() error {
 	}
 	if t, ok := a.scene.(interface{ Tick(*App) }); ok {
 		t.Tick(a)
-	}
-	// temporary: 2323 fills the bank, to make up for the balance the overflow bug ate
-	for _, r := range ebiten.AppendInputChars(nil) {
-		if a.focus != nil {
-			break
-		}
-		a.typed += string(r)
-		if len(a.typed) > 8 {
-			a.typed = a.typed[len(a.typed)-8:]
-		}
-		if strings.HasSuffix(a.typed, "2323") {
-			a.typed = ""
-			a.lastBal += maxCash - a.bal
-			a.bal = maxCash
-			a.say("2323: bank filled to " + fmtN(maxCash))
-			sfx("win")
-		}
 	}
 	if a.hook != nil {
 		a.hook(a)

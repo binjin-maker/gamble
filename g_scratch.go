@@ -12,7 +12,7 @@ import (
 // Scratch Tickets: buy a ticket, scratch off nine panels with the mouse, match three amounts to win.
 
 var scratchTiers = []struct {
-	mult int64
+	mult Cash
 	p    float64
 }{{1000, 0.00005}, {100, 0.0009}, {25, 0.0045}, {10, 0.014}, {5, 0.035}, {2, 0.08}, {1, 0.16}}
 
@@ -30,9 +30,9 @@ const (
 type Scratch struct {
 	bet     BetSel
 	phase   int // 0 idle, 1 scratching
-	price   int64
-	cells   [9]int64 // multiplier in each panel
-	win     int64    // multiplier won (0 = no win)
+	price   Cash
+	cells   [9]Cash // multiplier in each panel
+	win     Cash    // multiplier won (0 = no win)
 	hit     [9][scSampleNX * scSampleNY]bool
 	open    [9]bool
 	pts     [][2]float64
@@ -55,7 +55,7 @@ func scCell(i int) (float64, float64) {
 }
 
 // scratchRoll decides the ticket: which prize (if any), then a layout that shows exactly that.
-func scratchRoll() (cells [9]int64, win int64) {
+func scratchRoll() (cells [9]Cash, win Cash) {
 	r := rand.Float64()
 	for _, t := range scratchTiers {
 		if r < t.p {
@@ -64,8 +64,8 @@ func scratchRoll() (cells [9]int64, win int64) {
 		}
 		r -= t.p
 	}
-	mults := []int64{1, 2, 5, 10, 25, 100, 1000}
-	count := map[int64]int{}
+	mults := []Cash{1, 2, 5, 10, 25, 100, 1000}
+	count := map[Cash]int{}
 	order := rand.Perm(9)
 	k := 0
 	if win > 0 {
@@ -316,7 +316,7 @@ func (g *Scratch) Frame(a *App) {
 		txt("three of a kind pays", 1120, 166, 15, cGrey, 0)
 		for i, t := range scratchTiers {
 			y := 204 + float64(i)*44
-			txt(fmt.Sprintf("x%d", t.mult), 1012, y, 24, cWhite, -1)
+			txt(fmt.Sprintf("x%.0f", t.mult), 1012, y, 24, cWhite, -1)
 			txt(fmtN(t.mult*p), 1230, y, 24, cGold, 1)
 		}
 	})

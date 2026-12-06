@@ -6,17 +6,17 @@ import "math/rand"
 
 var luckLevels = []struct {
 	pct   int
-	price int64
+	price Cash
 }{{0, 0}, {3, 750}, {6, 1500}, {9, 2500}, {12, 5000}, {15, 10000}}
 
 // each refill costs more to unlock than it hands out
 var graceLevels = []struct {
-	refill, price int64
+	refill, price Cash
 }{{500, 0}, {1000, 1500}, {2000, 3000}, {3500, 5000}, {5000, 7500}, {7500, 10000}}
 
 var luckChance float64
 
-func (a *App) refill() int64 { return graceLevels[a.grace].refill }
+func (a *App) refill() Cash { return graceLevels[a.grace].refill }
 
 // luckyDraw deals the next card. With your Luck chance it peeks at one more and gives you
 // whichever is better for you right now; the other goes back into the deck.

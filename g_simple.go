@@ -15,7 +15,7 @@ type Bac struct {
 	phase  int
 	msg    string
 	msgC   col
-	wag    int64
+	wag    Cash
 }
 
 func newBac(a *App) Scene { return &Bac{bet: BetSel{}} }
@@ -132,14 +132,14 @@ func (g *Bac) deal(a *App) {
 			} else if b > p {
 				res = 2
 			}
-			var ret int64
+			var ret Cash
 			switch {
 			case res == g.side && res == 0:
 				ret = mulS(g.wag, 2)
 			case res == g.side && res == 1:
 				ret = mulS(g.wag, 9)
 			case res == g.side && res == 2:
-				ret = sumS(g.wag, g.wag/20*19+g.wag%20*19/20)
+				ret = sumS(g.wag, idiv(g.wag, 20)*19+idiv(imod(g.wag, 20)*19, 20))
 			case res == 1:
 				ret = g.wag
 			}
@@ -161,8 +161,8 @@ type War struct {
 	phase      int
 	msg        string
 	msgC       col
-	wag, raise int64
-	pend       int64
+	wag, raise Cash
+	pend       Cash
 }
 
 func newWar(a *App) Scene { return &War{bet: BetSel{}} }
@@ -213,7 +213,7 @@ func (g *War) Frame(a *App) {
 		}
 	} else if g.phase == 1 && !a.busy() {
 		if a.button("Surrender", 600, 636, 220, 64, true) {
-			g.end(a, g.wag/2)
+			g.end(a, idiv(g.wag, 2))
 		} else if a.button("Go to War!", 840, 636, 280, 64, true) {
 			rz := min(g.wag, a.bal)
 			a.bal -= rz
@@ -246,11 +246,11 @@ func (g *War) Frame(a *App) {
 	}
 }
 
-func (g *War) end(a *App, ret int64) {
+func (g *War) end(a *App, ret Cash) {
 	a.bal += ret
 	net := ret - g.wag - g.raise
 	g.msg, g.msgC = netMsg(net)
-	if net == -g.wag/2 && ret > 0 {
+	if net == idiv(-g.wag, 2) && ret > 0 {
 		g.msg = "Surrendered - half your bet back"
 	}
 	a.outcome(net)
@@ -266,7 +266,7 @@ type HiLo struct {
 	phase int
 	msg   string
 	msgC  col
-	wag   int64
+	wag   Cash
 	wins  int
 }
 
@@ -373,16 +373,16 @@ type RedDog struct {
 	phase  int
 	msg    string
 	msgC   col
-	wag    int64
+	wag    Cash
 	info   string
 	deck   *Deck
-	raised int64
+	raised Cash
 }
 
 func newRedDog(a *App) Scene { return &RedDog{bet: BetSel{}} }
 func (g *RedDog) Idle() bool { return g.phase == 0 }
 
-func rdPay(spread int) int64 {
+func rdPay(spread int) Cash {
 	switch spread {
 	case 1:
 		return 5
@@ -453,7 +453,7 @@ func (g *RedDog) Frame(a *App) {
 					g.info = "Pair! Third card decides..."
 					g.third(a, d, 0)
 				default:
-					g.info = fmt.Sprintf("Spread of %d - pays %d to 1", sp-1, rdPay(sp-1))
+					g.info = fmt.Sprintf("Spread of %d - pays %.0f to 1", sp-1, rdPay(sp-1))
 					g.phase = 1
 					g.deck = d
 				}
@@ -505,7 +505,7 @@ func (g *RedDog) third(a *App, d *Deck, spread int) {
 	})
 }
 
-func (g *RedDog) end(a *App, ret int64) {
+func (g *RedDog) end(a *App, ret Cash) {
 	a.bal += ret
 	g.msg, g.msgC = netMsg(ret - g.wag)
 	a.outcome(ret - g.wag)

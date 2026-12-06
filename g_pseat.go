@@ -11,17 +11,17 @@ var botNames = []string{"Mabel", "Duke", "Lucky", "Pearl", "Hank", "Dolly"}
 
 type pSeat struct {
 	name   string
-	stack  int64
+	stack  Cash
 	cs     []*vcard
 	x, y   float64
 	me     bool
 	folded bool
 	acted  bool
-	in     int64 // put in this hand
-	bet    int64 // put in this betting round
+	in     Cash // put in this hand
+	bet    Cash // put in this betting round
 	say    string
 	sayT   float64
-	won    int64
+	won    Cash
 	tag    string
 	tagC   col
 }
@@ -45,7 +45,7 @@ func fitSeats(old []*pSeat, nb int, meX, meY float64) []*pSeat {
 	return out
 }
 
-func (s *pSeat) chips(a *App) int64 {
+func (s *pSeat) chips(a *App) Cash {
 	if s.me {
 		return a.bal
 	}
@@ -63,7 +63,7 @@ func (s *pSeat) reset() {
 }
 
 // pay moves up to amt from the seat toward the pot and returns what actually went in.
-func (s *pSeat) pay(a *App, amt int64, fromX, fromY float64, land func(int64)) int64 {
+func (s *pSeat) pay(a *App, amt Cash, fromX, fromY float64, land func(Cash)) Cash {
 	amt = min(amt, s.chips(a))
 	if amt <= 0 {
 		return 0
@@ -82,7 +82,7 @@ func (s *pSeat) pay(a *App, amt int64, fromX, fromY float64, land func(int64)) i
 }
 
 // rebuy tops a bot up between hands when it can't cover `need`.
-func (s *pSeat) rebuy(a *App, need, target int64) int64 {
+func (s *pSeat) rebuy(a *App, need, target Cash) Cash {
 	if s.me {
 		return 0
 	}
@@ -143,7 +143,7 @@ func clip(s string, w float64) string {
 	return s
 }
 
-func drawPot(pot int64) {
+func drawPot(pot Cash) {
 	if pot > 0 {
 		chipPile(640, 352, 16, pot)
 		otxt("Pot "+fmtN(pot), 640, 394, 26, cWhite, 0)

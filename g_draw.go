@@ -17,20 +17,20 @@ type Draw5 struct {
 	btn, turn      int
 	stage          int // 0 first bets, 1 draw, 2 final bets
 	phase          int
-	pot, potV      int64
-	ante, cur      int64
+	pot, potV      Cash
+	ante, cur      Cash
 	raises         int
 	wait           bool
 	msg            string
 	msgC           col
 	swap           map[*vcard]bool
-	voided, rebuys int64
+	voided, rebuys Cash
 }
 
 func newDraw5(a *App) Scene { return &Draw5{nb: 3, turn: -1, swap: map[*vcard]bool{}} }
 func (g *Draw5) Idle() bool { return g.phase == 0 }
 
-func (g *Draw5) land(v int64) { g.potV += v }
+func (g *Draw5) land(v Cash) { g.potV += v }
 
 func (g *Draw5) deal(a *App) {
 	g.ante = g.bet.amt
@@ -120,7 +120,7 @@ func (g *Draw5) then(a *App, i int, d float64) {
 	})
 }
 
-func (g *Draw5) unit() int64 {
+func (g *Draw5) unit() Cash {
 	if g.stage == 2 {
 		return g.ante * 2
 	}
@@ -128,7 +128,7 @@ func (g *Draw5) unit() int64 {
 }
 
 // raiseAmt is table stakes: never more than every player still in can cover.
-func (g *Draw5) raiseAmt(a *App) int64 {
+func (g *Draw5) raiseAmt(a *App) Cash {
 	if g.raises >= 3 {
 		return 0
 	}
@@ -347,8 +347,8 @@ func (g *Draw5) showdown(a *App) {
 }
 
 func (g *Draw5) award(a *App, ws []int, shown bool) {
-	sh := g.pot / int64(len(ws))
-	g.voided += g.pot - sh*int64(len(ws))
+	sh := idiv(g.pot, Cash(len(ws)))
+	g.voided += g.pot - sh*Cash(len(ws))
 	for _, i := range ws {
 		s := g.seats[i]
 		s.won, s.tagC = sh, rgba(150, 110, 0, 240)
@@ -537,7 +537,7 @@ func (g *Draw5) augTurn(a *App) bool {
 	return g.phase == 1 && g.turn == 0 && !g.wait && !a.busy() && g.stage != 1 && !g.seats[0].folded
 }
 
-func (g *Draw5) augPulse(a *App) (n int64) {
+func (g *Draw5) augPulse(a *App) (n Cash) {
 	for _, s := range g.seats {
 		if amt := min(g.ante, s.stack); !s.me && !s.folded && amt > 0 {
 			s.stack -= amt

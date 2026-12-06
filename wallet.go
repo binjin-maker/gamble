@@ -5,7 +5,7 @@ package main
 //   green = real buckaroos (a.bal - a.blue). The only thing the shop takes.
 // Bets use blue first. Blue only ever comes back as itself: all profit is paid in green.
 
-func (a *App) green() int64 { return a.bal - a.blue }
+func (a *App) green() Cash { return a.bal - a.blue }
 
 // track watches the balance move during a round and remembers what was staked and returned.
 func (a *App) track() {
@@ -42,11 +42,11 @@ func (a *App) settle() {
 
 // blueBack: of `ret` returned on a stake of `st` (of which `sb` was blue), how much is blue.
 // Blue never grows: at best the blue stake comes back, every bit of profit is green.
-func blueBack(sb, st, ret int64) int64 {
+func blueBack(sb, st, ret Cash) Cash {
 	if ret >= st {
 		return sb
 	}
-	return int64(float64(ret) / float64(st) * float64(sb))
+	return whole(float64(ret) / float64(st) * float64(sb))
 }
 
 // account runs once a frame.

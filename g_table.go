@@ -10,7 +10,7 @@ import (
 )
 
 type ChipSel struct {
-	d     int64
+	d     Cash
 	slots []traySlot
 }
 
@@ -23,7 +23,7 @@ func (c *ChipSel) pos() (float64, float64) {
 	return 62, 656
 }
 
-func (c *ChipSel) ui(a *App, total int64) {
+func (c *ChipSel) ui(a *App, total Cash) {
 	otxt("On table: "+fmtN(total), 34, 598, 30, cWhite, -1)
 	c.slots = tray(sumS(a.bal, total))
 	have := false
@@ -74,8 +74,8 @@ func numCol(n int) col {
 
 type Roulette struct {
 	sel      ChipSel
-	bets     map[int]int64
-	last     map[int]int64
+	bets     map[int]Cash
+	last     map[int]Cash
 	spinning bool
 	t0       float64
 	res      int
@@ -85,15 +85,15 @@ type Roulette struct {
 	msgC     col
 	shown    int
 	tickI    int
-	vis      map[int]int64
+	vis      map[int]Cash
 }
 
 func newRoulette(a *App) Scene {
-	return &Roulette{sel: ChipSel{d: 5}, bets: map[int]int64{}, vis: map[int]int64{}, shown: -1}
+	return &Roulette{sel: ChipSel{d: 5}, bets: map[int]Cash{}, vis: map[int]Cash{}, shown: -1}
 }
 func (g *Roulette) Idle() bool { return !g.spinning && g.total() == 0 }
 
-func (g *Roulette) total() (t int64) {
+func (g *Roulette) total() (t Cash) {
 	for _, v := range g.bets {
 		t += v
 	}
@@ -144,7 +144,7 @@ func rlWins(id, n int) bool {
 	return n >= 19
 }
 
-func rlMult(id int) int64 {
+func rlMult(id int) Cash {
 	switch {
 	case id <= 36:
 		return 36
@@ -248,9 +248,9 @@ func (g *Roulette) Frame(a *App) {
 	g.sel.ui(a, g.total())
 	if a.button("Clear", 372, 578, 92, 40, open && g.total() > 0) {
 		a.bal += g.total()
-		g.bets = map[int]int64{}
+		g.bets = map[int]Cash{}
 	}
-	var lt int64
+	var lt Cash
 	for _, v := range g.last {
 		lt += v
 	}
@@ -276,7 +276,7 @@ func (g *Roulette) Frame(a *App) {
 }
 
 // net is what the table would win or lose you if the ball landed on n.
-func (g *Roulette) net(n int) (v int64) {
+func (g *Roulette) net(n int) (v Cash) {
 	for id, b := range g.bets {
 		v -= b
 		if rlWins(id, n) {
@@ -291,7 +291,7 @@ func (g *Roulette) resolve(a *App) {
 	n := g.res
 	g.shown = n
 	g.hist = append(g.hist, n)
-	var ret, wag int64
+	var ret, wag Cash
 	for id, v := range g.bets {
 		wag += v
 		if rlWins(id, n) {
@@ -299,7 +299,7 @@ func (g *Roulette) resolve(a *App) {
 		}
 	}
 	a.bal += ret
-	g.last, g.bets = g.bets, map[int]int64{}
+	g.last, g.bets = g.bets, map[int]Cash{}
 	cn := "Black"
 	if n == 0 {
 		cn = "Green"
@@ -382,7 +382,7 @@ func (g *Roulette) wheel(a *App, cx, cy, R, e float64) {
 
 type Craps struct {
 	sel     ChipSel
-	bets    [5]int64 // pass, dont, field, any7, anycraps
+	bets    [5]Cash // pass, dont, field, any7, anycraps
 	point   int
 	d       [2]int
 	rolling bool
@@ -390,14 +390,14 @@ type Craps struct {
 	msg     string
 	msgC    col
 	rot     [2]float64
-	vis     [5]int64
+	vis     [5]Cash
 }
 
 func newCraps(a *App) Scene { return &Craps{sel: ChipSel{d: 5}, d: [2]int{3, 4}} }
 func (g *Craps) Idle() bool {
 	return !g.rolling && g.total() == 0
 }
-func (g *Craps) total() (t int64) {
+func (g *Craps) total() (t Cash) {
 	for _, v := range g.bets {
 		t += v
 	}
@@ -495,7 +495,7 @@ func (g *Craps) Frame(a *App) {
 	}
 	banner(g.msg, 590, 30, g.msgC)
 	g.sel.ui(a, g.total())
-	var ret int64
+	var ret Cash
 	if g.point == 0 {
 		ret = g.total()
 	} else {
@@ -522,8 +522,8 @@ func (g *Craps) Frame(a *App) {
 }
 
 // net is what a roll totalling s would win or lose you with the bets as they stand.
-func (g *Craps) net(s int) (n int64) {
-	w := func(i int, mult int64) {
+func (g *Craps) net(s int) (n Cash) {
+	w := func(i int, mult Cash) {
 		if mult > 0 {
 			n += g.bets[i] * (mult - 1)
 		} else {
@@ -566,8 +566,8 @@ func (g *Craps) net(s int) (n int64) {
 func (g *Craps) resolve(a *App) {
 	g.rolling = false
 	s := g.d[0] + g.d[1]
-	var ret, lost int64
-	pay := func(i int, mult int64) {
+	var ret, lost Cash
+	pay := func(i int, mult Cash) {
 		if mult > 0 {
 			ret = sumS(ret, mulS(g.bets[i], mult))
 			lost -= mulS(g.bets[i], mult-1)
@@ -642,7 +642,7 @@ func (g *Craps) resolve(a *App) {
 
 // ---------- Keno ----------
 
-var kenoPay = map[int]map[int]int64{
+var kenoPay = map[int]map[int]Cash{
 	1: {1: 3}, 2: {2: 12}, 3: {2: 2, 3: 45}, 4: {2: 1, 3: 5, 4: 150}, 5: {3: 3, 4: 20, 5: 600},
 	6: {3: 1, 4: 8, 5: 90, 6: 1600}, 7: {3: 1, 4: 2, 5: 22, 6: 400, 7: 7000},
 	8: {4: 2, 5: 12, 6: 100, 7: 1500, 8: 25000}, 9: {4: 1, 5: 6, 6: 45, 7: 320, 8: 5000, 9: 50000},
@@ -657,7 +657,7 @@ type Keno struct {
 	phase int
 	msg   string
 	msgC  col
-	wag   int64
+	wag   Cash
 }
 
 func newKeno(a *App) Scene {
@@ -817,7 +817,7 @@ func (g *Keno) Frame(a *App) {
 // ---------- Slots ----------
 
 var slotW = []int{4, 6, 5, 4, 3, 2, 1}
-var slotPay = []int64{10, 6, 10, 20, 40, 100, 300}
+var slotPay = []Cash{10, 6, 10, 20, 40, 100, 300}
 
 type Slots struct {
 	bet      BetSel
@@ -828,7 +828,7 @@ type Slots struct {
 	spinning bool
 	msg      string
 	msgC     col
-	wag      int64
+	wag      Cash
 	won      bool
 	tick     [3]int
 }
@@ -987,7 +987,7 @@ func (g *Slots) Frame(a *App) {
 }
 
 // mult is the payout multiple for reels stopping at `to`.
-func (g *Slots) mult(to [3]float64) int64 {
+func (g *Slots) mult(to [3]float64) Cash {
 	var s [3]int
 	ch := 0
 	for r := 0; r < 3; r++ {
@@ -1019,7 +1019,7 @@ func (g *Slots) resolve(a *App) {
 			ch++
 		}
 	}
-	var m int64
+	var m Cash
 	switch {
 	case s[0] == s[1] && s[1] == s[2]:
 		m = slotPay[s[0]]

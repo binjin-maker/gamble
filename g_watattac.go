@@ -12,18 +12,18 @@ import (
 
 type wtSeat struct {
 	name   string
-	stack  int64
+	stack  Cash
 	cs     []*vcard
 	x, y   float64
 	me     bool
 	stayed bool
 	folded bool
 	raised bool
-	in     int64
-	fees   int64 // paid for pulls (goes to the pot, but nobody has to match it)
+	in     Cash
+	fees   Cash // paid for pulls (goes to the pot, but nobody has to match it)
 	say    string
 	sayT   float64
-	won    int64
+	won    Cash
 	neg    map[*vcard]bool // your cards set to subtract
 	big    map[*vcard]bool // your aces counting 11 (otherwise 1)
 	manual bool            // set once you touch a toggle this hand
@@ -37,16 +37,16 @@ type Watattac struct {
 	phase   int // 0 idle, 1 playing, 2 showdown
 	turn    int
 	first   int
-	pot     int64
-	potV    int64
-	ante    int64
-	cur     int64 // highest amount any player has put in
+	pot     Cash
+	potV    Cash
+	ante    Cash
+	cur     Cash // highest amount any player has put in
 	raises  int
-	mult    int64
+	mult    Cash
 	msg     string
 	msgC    col
-	voided  int64
-	rebuys  int64
+	voided  Cash
+	rebuys  Cash
 	waiting bool
 	fewer   bool
 }
@@ -198,7 +198,7 @@ func (g *Watattac) give(i int) {
 }
 
 // put moves chips from a seat into the pot.
-func (g *Watattac) put(a *App, i int, amt int64, delay float64) {
+func (g *Watattac) put(a *App, i int, amt Cash, delay float64) {
 	if amt <= 0 {
 		return
 	}
@@ -220,7 +220,7 @@ func (g *Watattac) put(a *App, i int, amt int64, delay float64) {
 }
 
 // fee pays for a pull: chips go to the pot without raising what others owe.
-func (g *Watattac) fee(a *App, i int, amt int64) {
+func (g *Watattac) fee(a *App, i int, amt Cash) {
 	s := g.s[i]
 	fx, fy := s.x, s.y+30
 	if s.me {
@@ -320,7 +320,7 @@ func (g *Watattac) next(a *App, d float64) {
 	})
 }
 
-func (g *Watattac) owe(i int) int64 { return g.cur - g.s[i].in }
+func (g *Watattac) owe(i int) Cash { return g.cur - g.s[i].in }
 
 func (g *Watattac) pull(a *App, i int) {
 	g.put(a, i, g.owe(i), 0)
@@ -344,14 +344,14 @@ func (g *Watattac) fold(a *App, i int) {
 	g.next(a, 0.4)
 }
 
-func (g *Watattac) raise(a *App, i int, by int64) {
+func (g *Watattac) raise(a *App, i int, by Cash) {
 	g.put(a, i, g.owe(i)+by, 0)
 	g.raises++
 	g.s[i].raised = true
 	g.next(a, 0.5)
 }
 
-func (g *Watattac) chips(a *App, i int) int64 {
+func (g *Watattac) chips(a *App, i int) Cash {
 	if g.s[i].me {
 		return a.bal
 	}
@@ -360,7 +360,7 @@ func (g *Watattac) chips(a *App, i int) int64 {
 
 // maxRaise is table stakes: a raise can never be more than the shortest live stack
 // can still cover, so nobody bets chips they don't have and nobody gets priced out.
-func (g *Watattac) maxRaise(a *App, i int) int64 {
+func (g *Watattac) maxRaise(a *App, i int) Cash {
 	if g.raises >= wtMaxRaises {
 		return 0
 	}
@@ -466,7 +466,7 @@ func (g *Watattac) bot(a *App, i int) {
 		if mr := g.maxRaise(a, i); mr >= g.ante && !s.stayed {
 			by := g.ante
 			if p > 0.8 {
-				by = g.ante * int64(2+rand.Intn(2))
+				by = g.ante * Cash(2+rand.Intn(2))
 			} else if r < 0.4 {
 				by = g.ante * 2
 			}
@@ -537,8 +537,8 @@ func (g *Watattac) showdown(a *App) {
 
 // award pays the pot. Ties split evenly and any chip that can't be split is voided.
 func (g *Watattac) award(a *App, ws []int, best int) {
-	sh := g.pot / int64(len(ws))
-	g.voided += g.pot - sh*int64(len(ws))
+	sh := idiv(g.pot, Cash(len(ws)))
+	g.voided += g.pot - sh*Cash(len(ws))
 	for _, i := range ws {
 		g.s[i].won = sh
 		a.potTo(640, 118, g.s[i].x, g.s[i].y+30, sh, g.s[i].me)
@@ -782,7 +782,7 @@ func (g *Watattac) Frame(a *App) {
 		return
 	}
 	mr := g.maxRaise(a, 0)
-	g.mult = max(1, min(g.mult, mr/max(1, g.ante)))
+	g.mult = max(1, min(g.mult, idiv(mr, max(1, g.ante))))
 	by := g.mult * g.ante
 	can := mr >= g.ante
 	if a.button("-", 1032, 592, 46, 38, can && g.mult > 1) {
@@ -802,7 +802,7 @@ func (g *Watattac) augTurn(a *App) bool {
 	return g.phase == 1 && g.turn == 0 && !g.waiting && !a.busy() && !g.s[0].folded
 }
 
-func (g *Watattac) augPulse(a *App) (n int64) {
+func (g *Watattac) augPulse(a *App) (n Cash) {
 	for _, s := range g.s {
 		if amt := min(g.ante, s.stack); !s.me && !s.folded && amt > 0 {
 			s.stack -= amt

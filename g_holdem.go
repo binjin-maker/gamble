@@ -7,20 +7,20 @@ import (
 	"sort"
 )
 
-var heBB int64 = 10 // big blind, set by the table
+var heBB Cash = 10 // big blind, set by the table
 
 type hePlayer struct {
 	name          string
-	stack         int64
+	stack         Cash
 	cs            []*vcard
 	folded, allin bool
 	acted         bool
-	bet, total    int64
+	bet, total    Cash
 	x, y          float64
 	act           string
 	actT          float64
 	score         int
-	won           int64
+	won           Cash
 	say           string
 	sayT          float64
 }
@@ -132,11 +132,11 @@ type Holdem struct {
 	board    []*vcard
 	dealer   int
 	turn     int
-	curBet   int64
-	minRaise int64
+	curBet   Cash
+	minRaise Cash
 	stage    int // -1 idle, 0 preflop .. 3 river, 4 showdown
-	pot      int64
-	raiseTo  int64
+	pot      Cash
+	raiseTo  Cash
 	msg      string
 	msgC     col
 	waiting  bool
@@ -156,7 +156,7 @@ func newHoldem(a *App) Scene {
 
 func (g *Holdem) Idle() bool { return g.stage == -1 }
 
-func (g *Holdem) put(a *App, i int, amt int64) {
+func (g *Holdem) put(a *App, i int, amt Cash) {
 	p := g.p[i]
 	if amt > p.stack {
 		amt = p.stack
@@ -190,7 +190,7 @@ func (g *Holdem) start(a *App) {
 	g.deck, g.board, g.pot, g.msg, g.stage = newDeck(1), nil, 0, "", 0
 	g.dealer = (g.dealer + 1) % 4
 	sb, bb := (g.dealer+1)%4, (g.dealer+2)%4
-	g.put(a, sb, heBB/2)
+	g.put(a, sb, idiv(heBB, 2))
 	g.put(a, bb, heBB)
 	g.curBet, g.minRaise = heBB, heBB
 	g.waiting = true
@@ -260,7 +260,7 @@ func (g *Holdem) seek(a *App, from int) {
 	g.nextStage(a)
 }
 
-func (g *Holdem) minTo() int64 {
+func (g *Holdem) minTo() Cash {
 	p := g.p[g.turn]
 	return min(g.curBet+g.minRaise, p.bet+p.stack)
 }
@@ -272,7 +272,7 @@ func (g *Holdem) collect() {
 	}
 }
 
-func (g *Holdem) give(a *App, i int, amt int64) {
+func (g *Holdem) give(a *App, i int, amt Cash) {
 	g.p[i].stack = sumS(g.p[i].stack, amt)
 	if i == 0 {
 		a.bal = g.p[0].stack
@@ -330,7 +330,7 @@ func (g *Holdem) hand(i int) []Card {
 
 func (g *Holdem) showdown(a *App) {
 	g.stage = 4
-	var lv []int64
+	var lv []Cash
 	for i, p := range g.p {
 		if !p.folded {
 			for _, c := range p.cs {
@@ -342,13 +342,13 @@ func (g *Holdem) showdown(a *App) {
 	}
 	sort.Slice(lv, func(i, j int) bool { return lv[i] < lv[j] })
 	left := g.pot
-	var prev int64
+	var prev Cash
 	best := -1
 	for _, l := range lv {
 		if l == prev {
 			continue
 		}
-		var amt int64
+		var amt Cash
 		top := -1
 		for _, p := range g.p {
 			amt += min(p.total, l) - min(p.total, prev)
@@ -363,9 +363,9 @@ func (g *Holdem) showdown(a *App) {
 			}
 		}
 		for k, i := range ws {
-			sh := amt / int64(len(ws))
+			sh := idiv(amt, Cash(len(ws)))
 			if k == 0 {
-				sh += amt % int64(len(ws))
+				sh += imod(amt, Cash(len(ws)))
 			}
 			g.p[i].won += sh
 			left -= sh
@@ -411,7 +411,7 @@ func (g *Holdem) showdown(a *App) {
 	})
 }
 
-func (g *Holdem) do(a *App, i int, kind int, to int64) {
+func (g *Holdem) do(a *App, i int, kind int, to Cash) {
 	p := g.p[i]
 	p.acted = true
 	p.actT = a.now
@@ -549,10 +549,10 @@ func (g *Holdem) bot(a *App, i int) {
 	}
 	need := min(g.curBet-p.bet, p.stack)
 	r := rand.Float64()
-	size := func(f float64) int64 {
-		v := int64(float64(potNow+need)*f)/5*5 + g.curBet
+	size := func(f float64) Cash {
+		v := idiv(Cash(float64(potNow+need)*f), 5)*5 + g.curBet
 		if g.stage == 0 {
-			v = max(v, heBB*3+int64(rand.Intn(3))*heBB)
+			v = max(v, heBB*3+Cash(rand.Intn(3))*heBB)
 		}
 		return max(v, g.curBet+g.minRaise)
 	}
@@ -620,7 +620,7 @@ func (g *Holdem) Frame(a *App) {
 	rowLayout(g.board, 640, 290, 118)
 	drawAll(a, g.board)
 	if g.stage == -1 && len(g.board) == 0 && g.msg == "" {
-		otxt("Blinds "+fmtN(heBB/2)+" / "+fmtN(heBB), 640, 300, 30, rgba(255, 255, 255, 120), 0)
+		otxt("Blinds "+fmtN(idiv(heBB, 2))+" / "+fmtN(heBB), 640, 300, 30, rgba(255, 255, 255, 120), 0)
 	}
 	// seats
 	for i, p := range g.p {
@@ -774,7 +774,7 @@ func (g *Holdem) Frame(a *App) {
 		g.raiseTo = min(maxTo, g.raiseTo+heBB)
 	}
 	if a.button("1/2 Pot", 1034, 592, 80, 40, true) {
-		g.raiseTo = max(minTo, min(maxTo, g.curBet+potNow/2))
+		g.raiseTo = max(minTo, min(maxTo, g.curBet+idiv(potNow, 2)))
 	}
 	if a.button("Pot", 1120, 592, 60, 40, true) {
 		g.raiseTo = max(minTo, min(maxTo, g.curBet+potNow))
@@ -793,7 +793,7 @@ func (g *Holdem) augTurn(a *App) bool {
 	return g.stage >= 0 && g.stage < 4 && g.turn == 0 && !g.waiting && !a.busy() && !g.p[0].folded
 }
 
-func (g *Holdem) augPulse(a *App) (n int64) {
+func (g *Holdem) augPulse(a *App) (n Cash) {
 	for i, p := range g.p {
 		if amt := min(heBB, p.stack); i > 0 && !p.folded && amt > 0 {
 			p.stack -= amt

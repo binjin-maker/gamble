@@ -9,15 +9,15 @@ import (
 // shortest stack at the table had when the hand began.
 type nhe struct {
 	h                      *nHost
-	bb, pot, cur, minRaise int64
-	cap                    int64
+	bb, pot, cur, minRaise Cash
+	cap                    Cash
 	ps                     []*nPlayer
 	hole                   [][]int
 	draw                   bool     // Five Card Draw: five cards each, no board, one draw
 	drawing                bool     // the draw round is on
 	toss                   [][]bool // cards each player has marked to throw away
 	drew                   []bool
-	in, bet                []int64
+	in, bet                []Cash
 	fold, acted            []bool
 	say, tags              []string
 	deck                   *Deck
@@ -31,7 +31,7 @@ type nhe struct {
 
 const nheTurnTime = 30
 
-func (g *nhe) minChips() int64 { return g.bb }
+func (g *nhe) minChips() Cash { return g.bb }
 
 func (g *nhe) idx(p *nPlayer) int {
 	for i, q := range g.ps {
@@ -42,7 +42,7 @@ func (g *nhe) idx(p *nPlayer) int {
 	return -1
 }
 
-func (g *nhe) put(i int, amt int64) int64 {
+func (g *nhe) put(i int, amt Cash) Cash {
 	amt = min(amt, g.cap-g.in[i], g.ps[i].chips)
 	if amt <= 0 {
 		return 0
@@ -66,7 +66,7 @@ func (g *nhe) liveN() (n int) {
 func (g *nhe) start(h *nHost, ps []*nPlayer, now float64) {
 	n := len(ps)
 	g.h, g.ps = h, ps
-	g.hole, g.in, g.bet = make([][]int, n), make([]int64, n), make([]int64, n)
+	g.hole, g.in, g.bet = make([][]int, n), make([]Cash, n), make([]Cash, n)
 	g.toss, g.drew = make([][]bool, n), make([]bool, n)
 	g.fold, g.acted, g.say, g.tags = make([]bool, n), make([]bool, n), make([]string, n), make([]string, n)
 	g.dealer = h.dealer % n
@@ -90,7 +90,7 @@ func (g *nhe) start(h *nHost, ps []*nPlayer, now float64) {
 	if n == 2 {
 		sb, bbI = g.dealer, (g.dealer+1)%n
 	}
-	g.put(sb, g.bb/2)
+	g.put(sb, idiv(g.bb, 2))
 	g.put(bbI, g.bb)
 	g.say[sb], g.say[bbI] = "Small blind", "Big blind"
 	g.cur, g.minRaise = max(g.bet[sb], g.bet[bbI]), g.bb
@@ -180,7 +180,7 @@ func (g *nhe) finish(now float64) {
 		}
 	}
 	// ties split evenly; chips that don't divide are voided
-	share := g.pot / int64(len(win))
+	share := idiv(g.pot, Cash(len(win)))
 	names := ""
 	for k, i := range win {
 		g.ps[i].chips += share
@@ -205,12 +205,12 @@ func (g *nhe) finish(now float64) {
 	g.reveal, g.endT = true, now+6.5
 }
 
-func (g *nhe) raiseRange(i int) (minTo, maxTo int64) {
+func (g *nhe) raiseRange(i int) (minTo, maxTo Cash) {
 	maxTo = g.bet[i] + min(g.cap-g.in[i], g.ps[i].chips)
 	return min(g.cur+g.minRaise, maxTo), maxTo
 }
 
-func (g *nhe) act(p *nPlayer, id string, amt int64, now float64) {
+func (g *nhe) act(p *nPlayer, id string, amt Cash, now float64) {
 	i := g.idx(p)
 	if i < 0 || i != g.turn || g.stage > 3 {
 		return
@@ -319,7 +319,7 @@ func (g *nhe) drop(p *nPlayer, now float64) {
 }
 
 func (g *nhe) fill(v *nView, seats []*nPlayer, me *nPlayer, now float64) {
-	v.Info = fmt.Sprintf("Blinds %s / %s", fmtN(g.bb/2), fmtN(g.bb))
+	v.Info = fmt.Sprintf("Blinds %s / %s", fmtN(idiv(g.bb, 2)), fmtN(g.bb))
 	v.Pot, v.Board, v.Msg = g.pot, g.board, g.msg
 	for si, s := range seats {
 		i := g.idx(s)
@@ -388,7 +388,7 @@ func (g *nhe) turnP() *nPlayer {
 }
 
 // bot is a simple table-filler: it plays its hand strength against the price of staying in.
-func (g *nhe) bot(p *nPlayer) (string, int64) {
+func (g *nhe) bot(p *nPlayer) (string, Cash) {
 	i := g.idx(p)
 	if g.drawing { // keep anything paired; with nothing, keep the two highest
 		cnt := map[int]int{}
@@ -434,8 +434,8 @@ func (g *nhe) bot(p *nPlayer) (string, int64) {
 	s += rand.Float64()*0.2 - 0.1
 	need := g.cur - g.bet[i]
 	minTo, maxTo := g.raiseRange(i)
-	raise := func(frac float64) (string, int64) {
-		return "raise", max(minTo, min(maxTo, g.cur+int64(float64(g.pot)*frac)/g.bb*g.bb))
+	raise := func(frac float64) (string, Cash) {
+		return "raise", max(minTo, min(maxTo, g.cur+idiv(Cash(float64(g.pot)*frac), g.bb)*g.bb))
 	}
 	switch {
 	case maxTo > g.cur && s > 0.82:

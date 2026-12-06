@@ -102,7 +102,7 @@ func setupTest(a *App) {
 		case "menu":
 			a.setScene(a.menu)
 		case "bal":
-			a.bal = int64(num(1))
+			a.bal = Cash(num(1))
 		case "move":
 			a.mx, a.my = num(1), num(2)
 		case "click":

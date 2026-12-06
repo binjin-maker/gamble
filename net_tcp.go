@@ -6,10 +6,10 @@ import "fmt"
 // Play (one more ante) or Fold. Best hand among those who played takes the pot.
 type ntc struct {
 	h          *nHost
-	ante, pot  int64
+	ante, pot  Cash
 	ps         []*nPlayer
 	cs         [][]int
-	bet        []int64
+	bet        []Cash
 	done, fold []bool
 	say, tags  []string
 	turn       int
@@ -19,7 +19,7 @@ type ntc struct {
 	msg        string
 }
 
-func (g *ntc) minChips() int64 { return g.ante * 2 }
+func (g *ntc) minChips() Cash { return g.ante * 2 }
 
 func (g *ntc) idx(p *nPlayer) int {
 	for i, q := range g.ps {
@@ -30,7 +30,7 @@ func (g *ntc) idx(p *nPlayer) int {
 	return -1
 }
 
-func (g *ntc) pay(i int, amt int64) {
+func (g *ntc) pay(i int, amt Cash) {
 	amt = min(amt, g.ps[i].chips)
 	g.ps[i].chips -= amt
 	g.bet[i] += amt
@@ -40,7 +40,7 @@ func (g *ntc) pay(i int, amt int64) {
 func (g *ntc) start(h *nHost, ps []*nPlayer, now float64) {
 	n := len(ps)
 	g.h, g.ps = h, ps
-	g.cs, g.bet = make([][]int, n), make([]int64, n)
+	g.cs, g.bet = make([][]int, n), make([]Cash, n)
 	g.done, g.fold, g.say, g.tags = make([]bool, n), make([]bool, n), make([]string, n), make([]string, n)
 	d := newDeck(1)
 	for i := range ps {
@@ -64,7 +64,7 @@ func (g *ntc) next(now float64) {
 	g.settle(now)
 }
 
-func (g *ntc) act(p *nPlayer, id string, amt int64, now float64) {
+func (g *ntc) act(p *nPlayer, id string, amt Cash, now float64) {
 	i := g.idx(p)
 	if i < 0 || i != g.turn || g.over_ {
 		return
@@ -103,7 +103,7 @@ func (g *ntc) settle(now float64) {
 		g.msg = "Everyone folded - antes returned"
 		return
 	}
-	share := g.pot / int64(len(win)) // odd chips are voided
+	share := idiv(g.pot, Cash(len(win))) // odd chips are voided
 	names := ""
 	for k, i := range win {
 		g.ps[i].chips += share
@@ -153,7 +153,7 @@ func (g *ntc) turnP() *nPlayer {
 }
 
 // bot plays Queen-high or better, the usual rule of thumb.
-func (g *ntc) bot(p *nPlayer) (string, int64) {
+func (g *ntc) bot(p *nPlayer) (string, Cash) {
 	v := eval3(g.cs[g.idx(p)])
 	if v>>16 > 0 || (v>>8)&15 >= 10 {
 		return "play", 0

@@ -211,29 +211,47 @@ func otxtRaw(s string, x, y, size float64, c color.Color, ax int) {
 	txtAt(s, px, py, size, c, ax, 0)
 }
 
-// shortNums is the shop setting that writes big numbers as 12.5M, 3B, 1.2T, 40Q.
+// shortNums is the setting that writes big numbers as 12.5M, 3B, 1.2T, 40Q.
 var shortNums bool
 
-func fmtN(n int64) string {
-	neg := n < 0
-	if neg {
-		n = -n
+var numUnits = []struct {
+	v float64
+	s string
+}{{1e33, "Dc"}, {1e30, "No"}, {1e27, "Oc"}, {1e24, "Sp"}, {1e21, "Sx"}, {1e18, "Qi"}, {1e15, "Q"}, {1e12, "T"}, {1e9, "B"}, {1e6, "M"}}
+
+// shortN is the 12.5M form of a number of a million or more.
+func shortN(f float64) string {
+	if f >= 1e36 {
+		return strings.Replace(strconv.FormatFloat(f, 'e', 2, 64), "e+", "e", 1)
 	}
-	if shortNums && n >= 1000000 {
-		for _, u := range []struct {
-			v float64
-			s string
-		}{{1e18, "Qi"}, {1e15, "Q"}, {1e12, "T"}, {1e9, "B"}, {1e6, "M"}} {
-			if float64(n) >= u.v {
-				out := strings.TrimSuffix(strconv.FormatFloat(math.Floor(float64(n)/u.v*10)/10, 'f', 1, 64), ".0") + u.s
-				if neg {
-					return "-" + out
-				}
-				return out
-			}
+	for _, u := range numUnits {
+		if f >= u.v {
+			return strings.TrimSuffix(strconv.FormatFloat(math.Floor(f/u.v*10+1e-6)/10, 'f', 1, 64), ".0") + u.s
 		}
 	}
-	s := fmt.Sprint(n)
+	return strconv.FormatFloat(f, 'f', 0, 64)
+}
+
+// fmtT is fmtN for tight spots: from a trillion up it is always the short form.
+func fmtT(n Cash) string {
+	if n >= 1e12 {
+		return shortN(math.Trunc(float64(n)))
+	}
+	return fmtN(n)
+}
+
+// fmtN writes an amount of money. From a quintillion up it is always shortened: the full
+// figure would not fit anywhere.
+func fmtN(n Cash) string {
+	f := math.Trunc(float64(n))
+	sign := ""
+	if f < 0 {
+		sign, f = "-", -f
+	}
+	if f >= 1e18 || (shortNums && f >= 1e6) {
+		return sign + shortN(f)
+	}
+	s := strconv.FormatFloat(f, 'f', 0, 64)
 	out := ""
 	for i, ch := range s {
 		if i > 0 && (len(s)-i)%3 == 0 {
@@ -241,10 +259,7 @@ func fmtN(n int64) string {
 		}
 		out += string(ch)
 	}
-	if neg {
-		return "-" + out
-	}
-	return out
+	return sign + out
 }
 
 // ---- suits ----
@@ -326,7 +341,7 @@ var rankStr = []string{"2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "
 
 type Skin struct {
 	name       string
-	price      int64
+	price      Cash
 	face, band col
 	red, blk   col
 	b1, b2     col
@@ -351,12 +366,20 @@ var skins = []Skin{
 	{name: "Sapphire", price: 5000000000}, {name: "Inferno", price: 25000000000}, {name: "Circuit", price: 100000000000},
 	{name: "Aurora", price: 500000000000}, {name: "Phantom", price: 2000000000000}, {name: "Solar", price: 10000000000000},
 	{name: "Infinity", price: 100000000000000},
+	// page two
+	{name: "Tidal", price: 5e14}, {name: "Honeycomb", price: 2e15}, {name: "Tempest", price: 1e16}, {name: "Emerald Cut", price: 5e16},
+	{name: "Amethyst", price: 2.5e17}, {name: "Harlequin", price: 1e18}, {name: "Nebula", price: 5e18},
+	{name: "Frostfire", price: 2.5e19}, {name: "Dragonscale", price: 1e20}, {name: "Mainframe", price: 5e20}, {name: "Ripple", price: 2e21},
+	{name: "Spiral Galaxy", price: 1e22}, {name: "Shardstorm", price: 5e22}, {name: "Sunset", price: 2.5e23},
+	{name: "Wraith", price: 1e24}, {name: "Eclipse", price: 5e24}, {name: "Hellfire", price: 2.5e25}, {name: "Prism", price: 1e26},
+	{name: "Black Opal", price: 5e26}, {name: "Celestial", price: 2e27}, {name: "Omega", price: 1e28},
 }
 
 var curSkin int
 
 // skinLuck: the fancier the deck you play, the luckier you get (percent, same order as skins).
-var skinLuck = []int{0, 1, 2, 3, 5, 7, 9, 12, 16, 20, 22, 25, 30, 35, 38, 41, 44, 47, 50, 55, 60}
+var skinLuck = []int{0, 1, 2, 3, 5, 7, 9, 12, 16, 20, 22, 25, 30, 35, 38, 41, 44, 47, 50, 55, 60,
+	62, 64, 66, 68, 70, 72, 74, 76, 78, 80, 82, 84, 86, 88, 90, 91, 92, 93, 94, 95, 96}
 
 func flake(cx, cy, r, lw float64, c col) {
 	for i := 0; i < 6; i++ {
@@ -751,7 +774,7 @@ func skinGlow(name string, ph float64) (col, bool) {
 		return rgb(255, 104, 24), true
 	case "Singularity":
 		return hsv(0.74 + 0.09*math.Sin(ph*7)), true
-	case "Infinity":
+	case "Infinity", "Prism", "Omega":
 		return hsv(ph * 2), true
 	}
 	if f, ok := fancies[name]; ok {
@@ -789,7 +812,7 @@ func gemPips(id int, c, under, hi col) {
 
 // fancy describes one of the top-shelf decks: a palette and a pattern to paint it with.
 type fancy struct {
-	pat             int // 0 facets, 1 flames, 2 circuit, 3 aurora, 4 smoke, 5 sunburst, 6 chrome
+	pat             int // 0 facets, 1 flames, 2 circuit, 3 aurora, 4 smoke, 5 sunburst, 6 chrome, 7 waves, 8 hexes, 9 lightning, 10 diamonds, 11 nebula, 12 scales, 13 rings, 14 spiral, 15 shards
 	base, edge, in  col
 	tints           []col
 	blk, red        col // pip colours for the black and red suits
@@ -818,6 +841,37 @@ var fancies = map[string]fancy{
 		rgb(60, 14, 0), rgb(170, 20, 0), rgb(255, 250, 220), rgba(255, 220, 120, 150), rgb(255, 200, 60), 0},
 	"Infinity": {6, rgb(6, 6, 10), rgb(255, 255, 255), rgba(255, 255, 255, 200),
 		nil, rgb(255, 255, 255), rgb(255, 214, 240), rgb(0, 0, 0), rgba(255, 255, 255, 110), rgb(255, 255, 255), 150},
+	"Tidal":         fz(7, rgb(2, 20, 60), rgb(150, 240, 255), []col{rgb(0, 90, 170), rgb(0, 150, 200), rgb(40, 200, 220), rgb(160, 240, 250)}, rgb(240, 252, 255), rgb(255, 170, 150), rgb(40, 190, 255), 110),
+	"Honeycomb":     fz(8, rgb(60, 30, 0), rgb(255, 214, 90), []col{rgb(255, 180, 20), rgb(230, 140, 0), rgb(255, 210, 80)}, rgb(40, 18, 0), rgb(150, 20, 0), rgb(255, 190, 40), 0),
+	"Tempest":       fz(9, rgb(18, 22, 36), rgb(200, 220, 255), []col{rgb(255, 250, 170), rgb(150, 200, 255), rgb(255, 255, 255)}, rgb(236, 242, 255), rgb(255, 230, 110), rgb(170, 210, 255), 80),
+	"Emerald Cut":   fz(0, rgb(0, 80, 40), rgb(255, 226, 120), []col{rgb(0, 150, 70), rgb(0, 70, 36), rgb(40, 210, 110), rgb(0, 50, 26), rgb(10, 170, 84), rgb(130, 255, 180)}, rgb(240, 255, 244), rgb(255, 226, 120), rgb(40, 255, 130), 170),
+	"Amethyst":      fz(0, rgb(70, 10, 120), rgb(240, 220, 255), []col{rgb(130, 40, 200), rgb(60, 8, 110), rgb(180, 90, 250), rgb(44, 4, 84), rgb(150, 60, 226), rgb(226, 170, 255)}, rgb(250, 240, 255), rgb(255, 160, 220), rgb(190, 90, 255), 170),
+	"Harlequin":     fz(10, rgb(12, 8, 10), rgb(255, 214, 90), []col{rgb(190, 16, 30), rgb(16, 14, 16), rgb(240, 236, 226)}, rgb(255, 232, 150), rgb(255, 232, 150), rgb(255, 60, 60), 190),
+	"Nebula":        fz(11, rgb(8, 4, 26), rgb(255, 170, 240), []col{rgb(255, 60, 180), rgb(90, 80, 255), rgb(40, 200, 255), rgb(170, 60, 255)}, rgb(255, 255, 255), rgb(255, 170, 230), rgb(230, 90, 255), 70),
+	"Frostfire":     fz(1, rgb(2, 8, 30), rgb(170, 240, 255), []col{rgb(10, 40, 140), rgb(20, 100, 220), rgb(60, 180, 255), rgb(150, 235, 255), rgb(240, 255, 255)}, rgb(255, 255, 255), rgb(255, 190, 120), rgb(90, 200, 255), 110),
+	"Dragonscale":   fz(12, rgb(4, 40, 20), rgb(255, 214, 90), []col{rgb(10, 110, 60), rgb(20, 160, 90), rgb(220, 180, 50)}, rgb(255, 240, 170), rgb(255, 120, 60), rgb(60, 255, 140), 150),
+	"Mainframe":     fz(2, rgb(6, 4, 30), rgb(60, 240, 255), []col{rgb(60, 240, 255), rgb(255, 70, 220)}, rgb(150, 250, 255), rgb(255, 130, 230), rgb(60, 240, 255), 120),
+	"Ripple":        fz(13, rgb(20, 30, 50), rgb(230, 240, 255), []col{rgb(200, 220, 255), rgb(120, 170, 240), rgb(255, 255, 255)}, rgb(255, 255, 255), rgb(255, 190, 200), rgb(170, 210, 255), 100),
+	"Spiral Galaxy": fz(14, rgb(4, 2, 16), rgb(200, 190, 255), []col{rgb(255, 255, 255), rgb(170, 190, 255), rgb(255, 170, 230)}, rgb(255, 255, 255), rgb(255, 200, 150), rgb(150, 160, 255), 60),
+	"Shardstorm":    fz(15, rgb(10, 12, 20), rgb(255, 255, 255), []col{rgb(255, 80, 110), rgb(80, 200, 255), rgb(255, 214, 90), rgb(170, 110, 255), rgb(90, 255, 170)}, rgb(255, 255, 255), rgb(255, 214, 90), rgb(255, 255, 255), 170),
+	"Sunset":        fz(3, rgb(40, 8, 50), rgb(255, 214, 150), []col{rgb(255, 90, 60), rgb(255, 160, 40), rgb(255, 80, 150), rgb(255, 220, 110)}, rgb(255, 250, 235), rgb(255, 220, 110), rgb(255, 130, 70), 90),
+	"Wraith":        fz(4, rgb(2, 12, 8), rgb(170, 255, 210), []col{rgb(120, 255, 190), rgb(60, 200, 150), rgb(230, 255, 245), rgb(40, 140, 110)}, rgb(236, 255, 246), rgb(150, 255, 200), rgb(90, 255, 180), 60),
+	"Eclipse":       fz(5, rgb(4, 4, 8), rgb(255, 236, 170), []col{rgb(14, 10, 6), rgb(40, 26, 6), rgb(255, 190, 60), rgb(90, 60, 10)}, rgb(255, 244, 200), rgb(255, 170, 60), rgb(255, 210, 90), 170),
+	"Hellfire":      fz(1, rgb(6, 0, 12), rgb(230, 120, 255), []col{rgb(60, 0, 90), rgb(130, 10, 190), rgb(210, 50, 255), rgb(255, 130, 250), rgb(255, 230, 255)}, rgb(255, 240, 255), rgb(255, 120, 150), rgb(210, 60, 255), 120),
+	"Prism":         fz(15, rgb(244, 246, 255), rgb(255, 255, 255), nil, rgb(20, 20, 40), rgb(190, 0, 70), rgb(255, 255, 255), 0),
+	"Black Opal":    fz(0, rgb(4, 4, 10), rgb(170, 255, 240), nil, rgb(240, 255, 250), rgb(255, 150, 210), rgb(90, 255, 220), 150),
+	"Celestial":     fz(14, rgb(6, 12, 50), rgb(255, 226, 120), []col{rgb(255, 236, 160), rgb(255, 255, 255), rgb(255, 200, 80)}, rgb(255, 244, 200), rgb(255, 200, 120), rgb(255, 220, 110), 70),
+	"Omega":         fz(6, rgb(40, 28, 0), rgb(255, 226, 120), nil, rgb(255, 244, 190), rgb(255, 255, 255), rgb(255, 226, 120), 170),
+}
+
+// fz fills in a fancy deck from the handful of colours that actually differ between them.
+func fz(pat int, base, edge col, tints []col, blk, red, glow col, table uint8) fancy {
+	if tints == nil { // every colour of the rainbow
+		for i := 0; i < 9; i++ {
+			tints = append(tints, hsv(float64(i)/9))
+		}
+	}
+	return fancy{pat, base, edge, rgba(edge.R, edge.G, edge.B, 200), tints, blk, red, rgb(0, 0, 0), rgba(255, 255, 255, 130), glow, table}
 }
 
 func renderFancy(id int, f fancy) {
@@ -894,6 +948,96 @@ func renderFancy(id int, f fancy) {
 			poly(rgba(0, 0, 0, 150), 0, y, 110, y-14, 110, y+6, 0, y+20)
 		}
 		poly(rgba(255, 255, 255, 60), 10, 0, 34, 0, -10, 154, -34, 154)
+	case 7: // rolling waves, lighter toward the crest
+		for l, c := range f.tints {
+			ph, y0 := rnd(60)/10, 20+float64(l)*34
+			for x := 0.0; x < 110; x += 2 {
+				y := y0 + math.Sin(x*0.09+ph)*9
+				line(x, y, x, 154, 2.2, c)
+				line(x, y, x, y+3, 2.2, rgba(255, 255, 255, 150))
+			}
+		}
+	case 8: // honeycomb
+		for row := -1; row < 9; row++ {
+			for q := -1; q < 5; q++ {
+				cx, cy := float64(q)*28+float64(row&1)*14, float64(row)*24
+				var pts []float64
+				for k := 0; k < 6; k++ {
+					an := math.Pi/6 + float64(k)*math.Pi/3
+					pts = append(pts, cx+math.Cos(an)*14.5, cy+math.Sin(an)*14.5)
+				}
+				poly(f.tints[int(rnd(uint32(len(f.tints))))], pts...)
+				for k := 0; k < 6; k++ {
+					line(pts[k*2], pts[k*2+1], pts[(k*2+2)%12], pts[(k*2+3)%12], 1.6, f.base)
+				}
+			}
+		}
+	case 9: // forks of lightning
+		for i := 0; i < 16; i++ {
+			circle(rnd(110), rnd(154), 14+rnd(20), rgba(120, 140, 190, 16))
+		}
+		for b := 0; b < 5; b++ {
+			x, y, c := 10+rnd(90), 0.0, f.tints[b%len(f.tints)]
+			for y < 154 {
+				x2, y2 := x+rnd(30)-15, y+10+rnd(16)
+				line(x, y, x2, y2, 5, rgba(c.R, c.G, c.B, 46))
+				line(x, y, x2, y2, 1.5, c)
+				x, y = x2, y2
+			}
+		}
+	case 10: // a jester's diamonds
+		for row := -1; row < 8; row++ {
+			for q := -1; q < 6; q++ {
+				cx, cy := float64(q)*22+float64(row&1)*11, float64(row)*22
+				poly(f.tints[(q+row*2+9)%len(f.tints)], cx, cy-22, cx+11, cy, cx, cy+22, cx-11, cy)
+			}
+		}
+	case 11: // clouds of glowing gas
+		for i := 0; i < 46; i++ {
+			c := f.tints[i%len(f.tints)]
+			circle(rnd(110), rnd(154), 10+rnd(26), rgba(c.R, c.G, c.B, 22))
+		}
+		for i := 0; i < 34; i++ {
+			circle(rnd(110), rnd(154), 0.5+rnd(10)/10, rgba(255, 255, 255, 220))
+		}
+	case 12: // overlapping scales
+		for row := 0; row < 11; row++ {
+			for q := -1; q < 6; q++ {
+				cx, cy := float64(q)*22+float64(row&1)*11, float64(row)*15
+				circle(cx, cy, 13, f.base)
+				circle(cx, cy, 11.5, f.tints[int(rnd(2))])
+				ell(cx, cy, 8, 8, 0.3, 2.8, 1.4, f.tints[2])
+			}
+		}
+	case 13: // ripples spreading from two drops
+		for _, o := range [][2]float64{{30, 44}, {84, 120}} {
+			for k := 1; k < 12; k++ {
+				c := f.tints[k%len(f.tints)]
+				ring(o[0], o[1], float64(k)*11, 1.6, rgba(c.R, c.G, c.B, uint8(230-k*16)))
+			}
+		}
+	case 14: // a spiral galaxy
+		for i := 0; i < 40; i++ {
+			circle(rnd(110), rnd(154), 0.5+rnd(8)/10, rgba(255, 255, 255, 190))
+		}
+		for arm := 0; arm < 3; arm++ {
+			c := f.tints[arm%len(f.tints)]
+			for t := 0.0; t < 1; t += 0.012 {
+				an, r := float64(arm)*2*math.Pi/3+t*5.4, 4+t*62
+				circle(55+math.Cos(an)*r, 77+math.Sin(an)*r*1.15, 5.5-t*3.6, rgba(c.R, c.G, c.B, uint8(150-t*100)))
+			}
+		}
+		circle(55, 77, 12, rgba(255, 255, 255, 60))
+		circle(55, 77, 6, cWhite)
+	case 15: // a burst of shards
+		for i := 0; i < 26; i++ {
+			c := f.tints[i%len(f.tints)]
+			an, r, w := rnd(628)/100, 20+rnd(80), 0.12+rnd(22)/100
+			x1, y1 := 55+math.Cos(an)*r, 77+math.Sin(an)*r*1.3
+			x2, y2 := 55+math.Cos(an+w)*r*0.9, 77+math.Sin(an+w)*r*1.2
+			poly(rgba(c.R, c.G, c.B, 215), 55, 77, x1, y1, x2, y2)
+			line(55, 77, x1, y1, 0.7, rgba(255, 255, 255, 120))
+		}
 	}
 	rrectS(2.5, 2.5, CW-5, CH-5, 9, 2.8, f.edge)
 	rrectS(6.5, 6.5, CW-13, CH-13, 6, 1, f.in)
@@ -1228,52 +1372,50 @@ var iceClock float64
 
 // ---- chips ----
 
-var chipDenoms = []int64{1, 5, 25, 100, 500, 1000, 5000, 10000, 100000, 1000000, 10000000, 50000000, 100000000, 500000000, 1000000000} // 1B is the biggest chip there is
+var chipDenoms = []Cash{1, 5, 25, 100, 500, 1000, 5000, 10000, 100000, 1000000, 10000000, 50000000, 100000000, 500000000, 1000000000, 1000000000000000} // 1Q is the biggest chip there is
 
-// the tray: nine chips in a row along the bottom left
-const trayR = 21.5
+// the size of a chip in the tray
+const trayR = 18
 
 type traySlot struct {
-	d       int64
+	d       Cash
 	x, y, r float64
 }
 
-// tray is the rack of chips you bet with: two rows, every chip in the game. The million-and-up
-// chips are a size bigger.
-func tray(bal int64) []traySlot {
+// tray is the rack of chips you bet with: two rows of eight, every chip in the game.
+func tray(bal Cash) []traySlot {
 	var out []traySlot
 	x, y := 22.0, 646.0
 	for i, d := range chipDenoms {
 		if i == 8 { // second row
 			x, y = 22, 692
 		}
-		r := 18.0
-		if d >= 1000000 {
-			r = 21
-		}
-		out = append(out, traySlot{d, x + r, y, r})
-		x += 2*r + 4
+		out = append(out, traySlot{d, x + trayR, y, trayR})
+		x += 2*trayR + 4
 	}
 	return out
 }
 
-func chipLabel(d int64) string {
+func chipLabel(d Cash) string {
+	if d >= 1000000000000000 {
+		return fmt.Sprint(idiv(d, 1000000000000000), "Q")
+	}
 	if d >= 1000000000000 {
-		return fmt.Sprint(d/1000000000000, "T")
+		return fmt.Sprint(idiv(d, 1000000000000), "T")
 	}
 	if d >= 1000000000 {
-		return fmt.Sprint(d/1000000000, "B")
+		return fmt.Sprint(idiv(d, 1000000000), "B")
 	}
 	if d >= 1000000 {
-		return fmt.Sprint(d/1000000, "M")
+		return fmt.Sprint(idiv(d, 1000000), "M")
 	}
 	if d >= 1000 {
-		return fmt.Sprint(d/1000, "K")
+		return fmt.Sprint(idiv(d, 1000), "K")
 	}
 	return fmt.Sprint(d)
 }
 
-func chipCol(d int64) col {
+func chipCol(d Cash) col {
 	switch {
 	case d >= 1000:
 		return rgb(240, 190, 0)
@@ -1289,10 +1431,7 @@ func chipCol(d int64) col {
 	return rgb(120, 130, 150)
 }
 
-func chip(x, y, r float64, d int64, label bool) {
-	if d >= 1000000 && r < 22 { // the million chips are a size up wherever they appear
-		r *= 1.2
-	}
+func chip(x, y, r float64, d Cash, label bool) {
 	sprite(fmt.Sprint("chip|", r, d, label), x-r-1, y-r-1, 2*r+2, 2.2*r+2, func() { chipRaw(r+1, r+1, r, d, label) })
 	if d >= 100000 {
 		chipTwinkle(x, y, r)
@@ -1322,7 +1461,7 @@ func chipTwinkle(x, y, r float64) {
 	}
 }
 
-func chipRaw(x, y, r float64, d int64, label bool) {
+func chipRaw(x, y, r float64, d Cash, label bool) {
 	switch {
 	case d >= 50000000:
 		chipHuge(x, y, r, d, label)
@@ -1491,10 +1630,12 @@ func chip10M(x, y, r float64, label bool) {
 }
 
 // chipHuge covers 50M and up: one design, colour-coded by size, flashier as it climbs.
-func chipHuge(x, y, r float64, d int64, label bool) {
+func chipHuge(x, y, r float64, d Cash, label bool) {
 	rim, body, ink := rgb(60, 220, 200), rgb(4, 60, 66), col(cWhite) // 50M: teal
 	bands := 0
 	switch {
+	case d >= 1000000000000000: // 1Q: pearl and gold with a triple spectrum
+		rim, body, ink, bands = rgb(255, 214, 90), rgb(255, 250, 240), rgb(150, 40, 110), 3
 	case d >= 1000000000: // 1B: black with a double spectrum
 		rim, body, ink, bands = cWhite, rgb(6, 6, 10), cWhite, 2
 	case d >= 500000000: // 500M: white gold
@@ -1510,6 +1651,9 @@ func chipHuge(x, y, r float64, d int64, label bool) {
 	ring(x, y, r*0.74, r*0.04, rim)
 	for b := 0; b < bands; b++ {
 		r0 := 0.6 - float64(b)*0.1
+		if bands == 3 {
+			r0 = 0.64 - float64(b)*0.07
+		}
 		for i := 0; i < 24; i++ {
 			a0, a1 := float64(i)*2*math.Pi/24, float64(i+1)*2*math.Pi/24
 			wedge(x, y, r*r0, r*(r0+0.1), a0, a1, hsv(float64(i)/24+float64(b)*0.5))
@@ -1525,13 +1669,13 @@ func chipHuge(x, y, r float64, d int64, label bool) {
 }
 
 // chipGrey is the "can't afford it" look.
-func chipGrey(x, y, r float64, d int64) {
+func chipGrey(x, y, r float64, d Cash) {
 	sprite(fmt.Sprint("chipg|", r, d), x-r-1, y-r-1, 2*r+2, 2.2*r+2, func() {
 		chipDraw(r+1, r+1, r, d, true, rgb(92, 96, 92), rgb(150, 154, 150), rgb(105, 105, 105))
 	})
 }
 
-func chipDraw(x, y, r float64, d int64, label bool, c, light, ink col) {
+func chipDraw(x, y, r float64, d Cash, label bool, c, light, ink col) {
 	circle(x, y+r*0.1, r, rgba(0, 0, 0, 90))
 	circle(x, y, r, c)
 	for i := 0; i < 6; i++ {
@@ -1555,12 +1699,12 @@ func chipDraw(x, y, r float64, d int64, label bool, c, light, ink col) {
 }
 
 // chipStack draws a small pile representing amt, bottom chip centered at x,y.
-func chipStack(x, y, r float64, amt int64) {
+func chipStack(x, y, r float64, amt Cash) {
 	if amt <= 0 {
 		return
 	}
-	ds := []int64{100000, 10000, 5000, 1000, 500, 100, 25, 5, 1}
-	var chips []int64
+	ds := []Cash{100000, 10000, 5000, 1000, 500, 100, 25, 5, 1}
+	var chips []Cash
 	rem := amt
 	for _, d := range ds {
 		for rem >= d && len(chips) < 40 {
@@ -1844,7 +1988,7 @@ func pill(s string, x, y, size float64, bg, fg color.Color) {
 	})
 }
 
-func chipScaled(x, y, r float64, d int64) {
+func chipScaled(x, y, r float64, d Cash) {
 	const br = 29.0
 	im := spriteImg(fmt.Sprint("chipfly|", br, d), 2*br+2, 2.2*br+2, func() { chipRaw(br+1, br+1, br, d, true) })
 	k := r / br
@@ -1856,23 +2000,26 @@ func chipScaled(x, y, r float64, d int64) {
 }
 
 type pileCol struct {
-	d int64
+	d Cash
 	n int
 }
 
-func pileCols(amt int64) []pileCol {
+// every chip, biggest first
+var pileDs = []Cash{1000000000000000, 1000000000, 500000000, 100000000, 50000000, 10000000, 1000000, 100000, 10000, 5000, 1000, 500, 100, 25, 5, 1}
+
+func pileCols(amt Cash) []pileCol {
 	var cols []pileCol
-	for _, d := range []int64{1000000000, 500000000, 100000000, 50000000, 10000000, 1000000, 100000, 10000, 5000, 1000, 500, 100, 25, 5, 1} {
-		if n := int(amt / d); n > 0 {
-			cols = append(cols, pileCol{d, n})
-			amt -= int64(n) * d
+	for _, d := range pileDs {
+		if q := idiv(amt, d); q > 0 {
+			cols = append(cols, pileCol{d, int(min(q, 1000))})
+			amt -= q * d
 		}
 	}
 	return cols
 }
 
 // chipPile draws amt as side-by-side stacks, one per denomination.
-func chipPile(x, y, r float64, amt int64) {
+func chipPile(x, y, r float64, amt Cash) {
 	cols := pileCols(amt)
 	sp := 2*r + 3
 	for i, c := range cols {
@@ -1884,7 +2031,7 @@ func chipPile(x, y, r float64, amt int64) {
 }
 
 // pileTop is where a chip of denomination d lands on the pile for amt.
-func pileTop(x, y, r float64, amt, d int64) (float64, float64) {
+func pileTop(x, y, r float64, amt, d Cash) (float64, float64) {
 	cols := pileCols(amt)
 	sp := 2*r + 3
 	for i, c := range cols {
@@ -1901,13 +2048,13 @@ func pileTop(x, y, r float64, amt, d int64) (float64, float64) {
 
 // seatPile is the stack of chips beside a name plate showing how much that player has.
 // It breaks the amount into smaller chips than strictly needed so a bigger stack looks bigger.
-func seatPile(x, y, w float64, amt int64) { seatPileR(x, y, w, amt, 11) }
+func seatPile(x, y, w float64, amt Cash) { seatPileR(x, y, w, amt, 11) }
 
-func seatPileR(x, y, w float64, amt int64, r float64) {
-	ds := []int64{1000000000, 500000000, 100000000, 50000000, 10000000, 1000000, 100000, 10000, 5000, 1000, 500, 100, 25, 5, 1}
+func seatPileR(x, y, w float64, amt Cash, r float64) {
+	ds := pileDs
 	start := len(ds) - 1
 	for i, d := range ds {
-		if amt/d >= 4 {
+		if idiv(amt, d) >= 4 {
 			start = i
 			break
 		}
@@ -1915,9 +2062,9 @@ func seatPileR(x, y, w float64, amt int64, r float64) {
 	var cols []pileCol
 	rem := amt
 	for _, d := range ds[start:] {
-		if n := int(rem / d); n > 0 && len(cols) < 3 {
-			cols = append(cols, pileCol{d, n})
-			rem -= int64(n) * d
+		if q := idiv(rem, d); q > 0 && len(cols) < 3 {
+			cols = append(cols, pileCol{d, int(min(q, 1000))})
+			rem -= q * d
 		}
 	}
 	for i, c := range cols {

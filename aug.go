@@ -12,7 +12,7 @@ import (
 // crates: the dearer the crate, the better the odds; the top one has no Common or Rare at all
 type crateTier struct {
 	name  string
-	price int64
+	price Cash
 	odds  []float64 // by rarity, index 1-5
 }
 
@@ -31,7 +31,7 @@ var rarCols = []col{{}, rgb(190, 190, 190), rgb(80, 160, 255), rgb(180, 90, 255)
 var (
 	foreLuck  = []int{0, 2, 5, 8, 12, 15}
 	goldEvery = []int{0, 5, 4, 3, 2, 1}
-	goldPct   = []int64{0, 20, 20, 25, 30, 30}
+	goldPct   = []Cash{0, 20, 20, 25, 30, 30}
 	pulseGain = []int{0, 1, 2, 3, 4, 0}
 	coinWin   = []float64{0, 0.5, 0.65, 0.7, 0.7, 0.7}
 	coinLuck  = []int{0, 0, 0, 0, 5, 10}
@@ -41,7 +41,7 @@ type augItem struct{ t, r int }
 
 type crateSpin struct {
 	items []augItem
-	price int64
+	price Cash
 	t0    float64
 	done  bool
 }
@@ -49,7 +49,7 @@ type crateSpin struct {
 // what a game has to offer for the two abilities you trigger yourself
 type augGame interface {
 	augTurn(a *App) bool            // a hand is on and it's your move
-	augPulse(a *App) int64          // every bot still in adds to the pot; returns how much
+	augPulse(a *App) Cash           // every bot still in adds to the pot; returns how much
 	augFold(a *App, me bool) string // fold you, or a random bot still in (its name, "" if none)
 }
 
@@ -61,7 +61,7 @@ func augDesc(t, r int) string {
 		if r == 5 {
 			return "Every win pays out 30% more."
 		}
-		return fmt.Sprintf("Every %s win pays out %d%% more.", []string{"", "", "second", "third", "fourth", "fifth"}[goldEvery[r]], goldPct[r])
+		return fmt.Sprintf("Every %s win pays out %.0f%% more.", []string{"", "", "second", "third", "fourth", "fifth"}[goldEvery[r]], goldPct[r])
 	case 2:
 		if r == 5 {
 			return "Unlimited pulses. A pulse makes every bot add to the pot."
@@ -91,11 +91,11 @@ func (a *App) augR(t int) int {
 func (a *App) augLuck() int { return foreLuck[a.augR(0)] + coinLuck[a.augR(3)] }
 
 // augWin runs when a round ends in profit.
-func (a *App) augWin(profit int64) {
+func (a *App) augWin(profit Cash) {
 	if r := a.augR(1); r > 0 {
 		a.goldN++
 		if a.goldN%goldEvery[r] == 0 {
-			bonus := profit/100*goldPct[r] + profit%100*goldPct[r]/100
+			bonus := idiv(profit, 100)*goldPct[r] + idiv(imod(profit, 100)*goldPct[r], 100)
 			a.bal += bonus
 			a.lastBal += bonus
 			a.say("Gold Augment: +" + fmtN(bonus))
@@ -219,7 +219,7 @@ func (a *App) crateTake() {
 		a.say("You got the " + name + " Augment!")
 		sfx("bigwin")
 	} else {
-		back := c.price / 4
+		back := idiv(c.price, 4)
 		a.bal += back
 		a.say(name + " - you already have one as good. Sold for " + fmtN(back))
 	}

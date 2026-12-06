@@ -6,11 +6,11 @@ import "fmt"
 // Royalty adds hidden hands, court-card tie-breaks, tribute and the crown.
 type nbj struct {
 	h          *nHost
-	ante, pot  int64
+	ante, pot  Cash
 	royal      bool
 	ps         []*nPlayer
 	cs         [][]int
-	bet        []int64
+	bet        []Cash
 	done, gone []bool
 	say, tags  []string
 	deck       *Deck
@@ -50,7 +50,7 @@ func nbjRoyal21(cs []int) bool {
 	return len(cs) == 2 && nbjTotal(cs) == 21 && (rankOf(cs[0]) == 11 || rankOf(cs[1]) == 11)
 }
 
-func (g *nbj) minChips() int64 { return g.ante }
+func (g *nbj) minChips() Cash { return g.ante }
 
 func (g *nbj) idx(p *nPlayer) int {
 	for i, q := range g.ps {
@@ -61,7 +61,7 @@ func (g *nbj) idx(p *nPlayer) int {
 	return -1
 }
 
-func (g *nbj) pay(i int, amt int64) int64 {
+func (g *nbj) pay(i int, amt Cash) Cash {
 	amt = min(amt, g.ps[i].chips)
 	g.ps[i].chips -= amt
 	g.bet[i] += amt
@@ -72,7 +72,7 @@ func (g *nbj) pay(i int, amt int64) int64 {
 func (g *nbj) start(h *nHost, ps []*nPlayer, now float64) {
 	n := len(ps)
 	g.h, g.ps = h, ps
-	g.cs, g.bet = make([][]int, n), make([]int64, n)
+	g.cs, g.bet = make([][]int, n), make([]Cash, n)
 	g.done, g.gone, g.say, g.tags = make([]bool, n), make([]bool, n), make([]string, n), make([]string, n)
 	g.deck = newDeck(6)
 	for i := range ps {
@@ -101,7 +101,7 @@ func (g *nbj) next(now float64) {
 	g.settle(now)
 }
 
-func (g *nbj) act(p *nPlayer, id string, amt int64, now float64) {
+func (g *nbj) act(p *nPlayer, id string, amt Cash, now float64) {
 	i := g.idx(p)
 	if i < 0 || i != g.turn || g.over_ {
 		return
@@ -180,7 +180,7 @@ func (g *nbj) settle(now float64) {
 			}
 		}
 	}
-	share := g.pot / int64(len(win)) // odd chips are voided
+	share := idiv(g.pot, Cash(len(win))) // odd chips are voided
 	names := ""
 	for i := range g.ps {
 		t := nbjTotal(g.cs[i])
@@ -278,7 +278,7 @@ func (g *nbj) turnP() *nPlayer {
 	return g.ps[g.turn]
 }
 
-func (g *nbj) bot(p *nPlayer) (string, int64) {
+func (g *nbj) bot(p *nPlayer) (string, Cash) {
 	i := g.idx(p)
 	t := nbjTotal(g.cs[i])
 	switch {

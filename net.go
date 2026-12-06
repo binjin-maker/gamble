@@ -26,7 +26,7 @@ type srvInfo struct {
 	Title string `json:"title,omitempty"` // the host's own name for the table
 	Game  string `json:"game"`
 	Info  string `json:"info"`
-	Fee   int64  `json:"fee"`
+	Fee   Cash   `json:"fee"`
 	N     int    `json:"n"`
 	Max   int    `json:"max"`
 	Q     int    `json:"q"`
@@ -37,11 +37,11 @@ type nIn struct {
 	T    string `json:"t"` // join, act, chat, bal, ping, leave
 	ID   string `json:"id"`
 	Name string `json:"name,omitempty"`
-	Bal  int64  `json:"bal,omitempty"`
+	Bal  Cash   `json:"bal,omitempty"`
 	Skin int    `json:"skin,omitempty"`
 	Fx   int    `json:"fx,omitempty"`
 	Act  string `json:"act,omitempty"`
-	Amt  int64  `json:"amt,omitempty"`
+	Amt  Cash   `json:"amt,omitempty"`
 	Text string `json:"text,omitempty"`
 	Seq  int    `json:"seq,omitempty"`
 }
@@ -54,8 +54,8 @@ type nOut struct {
 
 type nSeat struct {
 	Name  string `json:"n"`
-	Chips int64  `json:"c"`
-	Bet   int64  `json:"b,omitempty"`
+	Chips Cash   `json:"c"`
+	Bet   Cash   `json:"b,omitempty"`
 	Fold  bool   `json:"f,omitempty"`
 	Out   bool   `json:"o,omitempty"` // seated but not dealt into this hand
 	Cards []int  `json:"k,omitempty"` // 52 = face down
@@ -71,9 +71,9 @@ type nSeat struct {
 type nAct struct {
 	ID    string `json:"id"`
 	Label string `json:"l"`
-	Min   int64  `json:"min,omitempty"`
-	Max   int64  `json:"max,omitempty"` // > 0: this action takes an amount
-	Step  int64  `json:"step,omitempty"`
+	Min   Cash   `json:"min,omitempty"`
+	Max   Cash   `json:"max,omitempty"` // > 0: this action takes an amount
+	Step  Cash   `json:"step,omitempty"`
 }
 
 type nView struct {
@@ -81,7 +81,7 @@ type nView struct {
 	Info   string   `json:"info"`
 	Hand   string   `json:"hand,omitempty"`
 	N      int      `json:"num"` // hand number
-	Pot    int64    `json:"pot"`
+	Pot    Cash     `json:"pot"`
 	Board  []int    `json:"board,omitempty"`
 	Seats  []nSeat  `json:"seats"`
 	Turn   int      `json:"turn"`
@@ -90,13 +90,13 @@ type nView struct {
 	Queue  []string `json:"queue,omitempty"`
 	Acts   []nAct   `json:"acts,omitempty"`
 	Msg    string   `json:"msg,omitempty"`
-	Chips  int64    `json:"chips"`
+	Chips  Cash     `json:"chips"`
 	BalSeq int      `json:"bseq"`
 	Live   bool     `json:"live,omitempty"` // you have chips riding on this hand
 	Max    int      `json:"max,omitempty"`
 	Word   string   `json:"word,omitempty"` // what the stake is called
-	Vote   int64    `json:"vote,omitempty"` // your vote for it
-	Next   int64    `json:"next,omitempty"` // what the next hand will use
+	Vote   Cash     `json:"vote,omitempty"` // your vote for it
+	Next   Cash     `json:"next,omitempty"` // what the next hand will use
 	Pick   bool     `json:"pick,omitempty"` // you may click your cards to discard
 	Drop   []int    `json:"drop,omitempty"`
 }
@@ -105,7 +105,7 @@ type nView struct {
 
 type nPlayer struct {
 	id, name string
-	chips    int64
+	chips    Cash
 	skin, fx int
 	last     float64
 	local    bool
@@ -117,16 +117,16 @@ type nPlayer struct {
 }
 
 type hostGame interface {
-	minChips() int64
+	minChips() Cash
 	start(h *nHost, ps []*nPlayer, now float64)
-	act(p *nPlayer, id string, amt int64, now float64)
+	act(p *nPlayer, id string, amt Cash, now float64)
 	tick(now float64)
 	over(now float64) bool
 	live(p *nPlayer) bool
 	drop(p *nPlayer, now float64)
 	fill(v *nView, seats []*nPlayer, me *nPlayer, now float64)
 	turnP() *nPlayer
-	bot(p *nPlayer) (string, int64)
+	bot(p *nPlayer) (string, Cash)
 }
 
 type nHost struct {
@@ -139,10 +139,10 @@ type nHost struct {
 	crown          *nPlayer // royalty: last sole winner
 	bots           int      // how many empty seats bots may fill
 	run            bool     // the host has started the game; hands deal themselves while it's on
-	stakes         []int64  // what players can vote for
+	stakes         []Cash   // what players can vote for
 	defI           int      // where everyone's vote starts
 	word           string
-	mkS            func(int64) hostGame
+	mkS            func(Cash) hostGame
 	pend           func() // settings waiting for the hand to end
 	kicked         []*nPlayer
 	botP           *nPlayer
@@ -171,7 +171,7 @@ func (h *nHost) find(id string) *nPlayer {
 }
 
 // stake is the middle vote of the real players at the table.
-func (h *nHost) stake() int64 {
+func (h *nHost) stake() Cash {
 	var vs []int
 	for _, p := range h.seats {
 		if !p.bot {
@@ -185,7 +185,7 @@ func (h *nHost) stake() int64 {
 	return h.stakes[vs[(len(vs)-1)/2]]
 }
 
-func (h *nHost) vote(p *nPlayer, d int64) {
+func (h *nHost) vote(p *nPlayer, d Cash) {
 	if d > 0 {
 		p.voteI++
 	} else {
@@ -402,15 +402,15 @@ func (h *nHost) view(me *nPlayer, now float64) *nView {
 
 type netGameDef struct {
 	name   string
-	stakes []int64
+	stakes []Cash
 	word   string // what the stake is called
 	maxP   int
-	mk     func(stake int64) hostGame
+	mk     func(stake Cash) hostGame
 }
 
 // netStakes is the ladder everyone votes along: 10, 20, 50, 100 ... up into the quadrillions.
-var netStakes = func() (out []int64) {
-	for v := int64(10); v <= 1000000000000000; v *= 10 {
+var netStakes = func() (out []Cash) {
+	for v := Cash(10); v <= 1000000000000000; v *= 10 {
 		out = append(out, v, v*2, v*5)
 	}
 	return
@@ -418,18 +418,18 @@ var netStakes = func() (out []int64) {
 
 var netGames = []netGameDef{
 	{"Texas Hold'em", netStakes, "Big blind", 5,
-		func(st int64) hostGame { return &nhe{bb: st} }},
+		func(st Cash) hostGame { return &nhe{bb: st} }},
 	{"Blackjack+ Competitive", netStakes, "Ante", 5,
-		func(st int64) hostGame { return &nbj{ante: st} }},
+		func(st Cash) hostGame { return &nbj{ante: st} }},
 	{"Blackjack+ Royalty", netStakes, "Ante", 5,
-		func(st int64) hostGame { return &nbj{ante: st, royal: true} }},
+		func(st Cash) hostGame { return &nbj{ante: st, royal: true} }},
 	{"Five Card Draw", netStakes, "Big blind", 5,
-		func(st int64) hostGame { return &nhe{bb: st, draw: true} }},
+		func(st Cash) hostGame { return &nhe{bb: st, draw: true} }},
 	{"Three Card Poker", netStakes, "Ante", 5,
-		func(st int64) hostGame { return &ntc{ante: st} }},
+		func(st Cash) hostGame { return &ntc{ante: st} }},
 }
 
-var netFees = []int64{0, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 50000, 100000}
+var netFees = []Cash{0, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 50000, 100000}
 
 type Net struct {
 	mode     int // 0 browsing, 1 setting up a table, 2 at a table
@@ -459,17 +459,17 @@ type Net struct {
 	joinT  float64
 	pingT  float64
 
-	synced int64 // the balance the host believes we have
+	synced Cash // the balance the host believes we have
 	balSeq int
-	balD   int64
+	balD   Cash
 	balT   float64
 	acked  bool
 
-	raise   int64
+	raise   Cash
 	raiseK  string
 	cards   map[string]*vcard
 	seen    map[string]bool
-	bets    map[string]int64
+	bets    map[string]Cash
 	says    map[string]string
 	sayT    map[string]float64
 	lastMsg string
@@ -565,7 +565,7 @@ func (s *Net) open(a *App) {
 
 func (s *Net) resetTable() {
 	s.view, s.chat, s.chatIn = nil, nil, ""
-	s.cards, s.seen, s.bets = map[string]*vcard{}, map[string]bool{}, map[string]int64{}
+	s.cards, s.seen, s.bets = map[string]*vcard{}, map[string]bool{}, map[string]Cash{}
 	s.says, s.sayT = map[string]string{}, map[string]float64{}
 	s.bub, s.bubT, s.setOpen = map[string]string{}, map[string]float64{}, false
 	s.acked, s.balSeq, s.balD = false, 0, 0
@@ -795,7 +795,7 @@ func (s *Net) clientTick(a *App, msgs []mqMsg, now float64) {
 	}
 }
 
-func (s *Net) act(a *App, id string, amt int64) {
+func (s *Net) act(a *App, id string, amt Cash) {
 	if s.host != nil {
 		if id == "vote" {
 			s.host.vote(s.me, amt)
@@ -1095,7 +1095,7 @@ func (s *Net) frameTable(a *App) {
 				for k := len(st.Cards) - 1; k >= 0; k-- {
 					d := float64(k) - float64(len(st.Cards)-1)/2
 					if a.hot(x+d*gap-CW*sc/2, y-64*sc-8-CH*sc/2, CW*sc, CH*sc+24) {
-						s.act(a, "card", int64(k))
+						s.act(a, "card", Cash(k))
 						break
 					}
 				}
@@ -1321,7 +1321,7 @@ func (s *Net) frameActs(a *App, v *nView) {
 			s.raise = min(ac.Max, s.raise+ac.Step)
 		}
 		if a.button("1/2 Pot", 1034, 592, 80, 40, true) {
-			s.raise = max(ac.Min, min(ac.Max, v.Pot/2))
+			s.raise = max(ac.Min, min(ac.Max, idiv(v.Pot, 2)))
 		}
 		if a.button("Pot", 1120, 592, 60, 40, true) {
 			s.raise = max(ac.Min, min(ac.Max, v.Pot))

@@ -7,10 +7,10 @@ import (
 
 type bpSeat struct {
 	name   string
-	stack  int64
+	stack  Cash
 	cs     []*vcard
-	bet    int64
-	shown  int64
+	bet    Cash
+	shown  Cash
 	x      float64
 	me     bool
 	res    string
@@ -19,7 +19,7 @@ type bpSeat struct {
 	sayT   float64
 	wild   float64
 	rebuy  bool
-	result int64
+	result Cash
 }
 
 type BJPlus struct {
@@ -36,8 +36,8 @@ type BJPlus struct {
 	mode           int // 0 not picked yet, 1 classic, 2 competitive, 3 royalty
 	crown          int // seat wearing the crown (royalty), -1 = nobody
 	first, oi      int
-	pot, potV      int64
-	voided, rebuys int64
+	pot, potV      Cash
+	voided, rebuys Cash
 }
 
 const bpMe = 2
@@ -247,8 +247,8 @@ func (g *BJPlus) cSettle(a *App) {
 		}
 		g.msg, g.msgC = "Everyone busted - bets returned", cWhite
 	} else {
-		sh := g.pot / int64(len(ws))
-		g.voided += g.pot - sh*int64(len(ws))
+		sh := idiv(g.pot, Cash(len(ws)))
+		g.voided += g.pot - sh*Cash(len(ws))
 		for i, s := range g.s {
 			s.result = -s.bet
 			s.res, s.resC = "Lose", rgb(200, 60, 60)
@@ -408,12 +408,12 @@ func (g *BJPlus) deal(a *App) {
 		if _, line := a.botRefill(&s.name, &s.stack, s.x, 466, 10, s.bet*10); line != "" {
 			g.speak(a, i, line)
 		}
-		opts := []int64{25, 25, 50, 50, 75, 100, 100, 150}
+		opts := []Cash{25, 25, 50, 50, 75, 100, 100, 150}
 		if s.wild > 0.1 {
-			opts = []int64{50, 75, 100, 150, 200, 250}
+			opts = []Cash{50, 75, 100, 150, 200, 250}
 		}
 		// bets scale with the room: x10 in the Club, x200 in the VIP Room
-		s.bet = min(s.stack, opts[rand.Intn(len(opts))]*(tbl().stack/500))
+		s.bet = min(s.stack, opts[rand.Intn(len(opts))]*(idiv(tbl().stack, 500)))
 		s.stack -= s.bet
 		s.shown = 0
 		for k, c := range pileCols(s.bet) {
@@ -552,12 +552,12 @@ func (g *BJPlus) settle(a *App) {
 	for i, s := range g.s {
 		pt := bjTotal(s.cs)
 		pBJ := len(s.cs) == 2 && pt == 21
-		var ret int64
+		var ret Cash
 		switch {
 		case pt > 21:
 			s.res, s.resC = "Bust", rgb(200, 60, 60)
 		case pBJ && !dBJ:
-			ret = sumS(s.bet, s.bet, s.bet/2)
+			ret = sumS(s.bet, s.bet, idiv(s.bet, 2))
 			s.res, s.resC = "Blackjack! +"+fmtN(ret-s.bet), rgb(190, 140, 0)
 		case dBJ && !pBJ:
 			s.res, s.resC = "Lose", rgb(200, 60, 60)

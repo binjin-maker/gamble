@@ -8,9 +8,9 @@ import (
 // Tables are the rooms of the casino. Each has its own crowd, stakes, look and set of games.
 type Table struct {
 	name, blurb, lock string
-	stack             int64 // what each bot sits down with
-	blind             int64 // Hold'em big blind
-	minBet            int64
+	stack             Cash // what each bot sits down with
+	blind             Cash // Hold'em big blind
+	minBet            Cash
 	luck              float64
 	house             string // skin the dealer uses
 	games             []string
@@ -47,7 +47,7 @@ func tbl() *Table { return &tables[curTable] }
 
 // botStack is what a bot sits down (or rebuys) with. On the Main Floor the two regulars
 // with the nicer decks (Emerald, Royal) are the better-off ones.
-func botStack(name string) int64 {
+func botStack(name string) Cash {
 	if k := botSkins[name]; curTable == 0 && (k == 2 || k == 3) {
 		return 7500
 	}
@@ -76,10 +76,10 @@ func (t *Table) has(game string) bool {
 }
 
 func (a *App) tableOpen(i int) bool {
-	tri := a.owned[skinIdx("Phantom")] || a.owned[skinIdx("Solar")] || a.owned[skinIdx("Infinity")]
-	bil := tri
-	for i, k := range skins { // any deck from Obsidian up
+	tri, bil := false, false
+	for i, k := range skins { // any deck from Obsidian up; from Phantom up for the top room
 		bil = bil || (k.price >= 10000000 && a.owned[i])
+		tri = tri || (k.price >= 2000000000000 && a.owned[i])
 	}
 	if i == 4 {
 		return tri
@@ -189,7 +189,7 @@ func rollBotSkins() {
 // target what a normal rebuy would bring it to. A bot whose pile has got silly for this
 // room (or who'd have to reload a silly amount) leaves and someone new takes the seat.
 // Returns how many chips appeared or left with them, and a line for the seat to say.
-func (a *App) botRefill(name *string, stack *int64, x, y float64, need, target int64) (int64, string) {
+func (a *App) botRefill(name *string, stack *Cash, x, y float64, need, target Cash) (Cash, string) {
 	lim := 30 * botStack(*name)
 	rich, short := *stack > lim, *stack < need
 	if !rich && !short {

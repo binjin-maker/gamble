@@ -138,7 +138,7 @@ func wrapText(s string, size, maxW float64) []string {
 }
 
 // next picks a line without repeating until all of them have been used.
-func (b *brokeState) next(amt int64) {
+func (b *brokeState) next(amt Cash) {
 	if len(b.order) == 0 {
 		b.order = rand.Perm(len(brokeLines))
 	}

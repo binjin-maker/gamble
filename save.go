@@ -7,7 +7,7 @@ import (
 )
 
 type saveData struct {
-	Bal     int64    `json:"buckaroos"`
+	Bal     Cash     `json:"buckaroos"`
 	Sound   bool     `json:"sound"`
 	Seen    []string `json:"seen"`
 	Skin    int      `json:"skin"`
@@ -15,7 +15,7 @@ type saveData struct {
 	Fx      int      `json:"fx"`
 	OwnedFx []int    `json:"owned_fx"`
 	Luck    int      `json:"luck"`
-	Blue    int64    `json:"starting"`
+	Blue    Cash     `json:"starting"`
 	Name    string   `json:"name"`
 	Grace   int      `json:"grace"`
 	Aug     []int    `json:"aug"`

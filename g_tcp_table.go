@@ -19,7 +19,7 @@ func (g *TCP) tDeal(a *App) {
 	for _, s := range g.seats {
 		s.reset()
 		g.rebuys += s.rebuy(a, g.ante*2, g.ante*10)
-		g.pot += s.pay(a, g.ante, 385, 470, func(v int64) { g.potV += v })
+		g.pot += s.pay(a, g.ante, 385, 470, func(v Cash) { g.potV += v })
 	}
 	d := newDeck(1)
 	n := len(g.seats)
@@ -77,7 +77,7 @@ func (g *TCP) tAct(a *App, i int, play bool) {
 	s.acted = true
 	g.twait = true
 	if play {
-		g.pot += s.pay(a, g.ante, 385, 470, func(v int64) { g.potV += v })
+		g.pot += s.pay(a, g.ante, 385, 470, func(v Cash) { g.potV += v })
 		s.tag, s.tagC = "Play", rgba(0, 0, 0, 190)
 	} else {
 		s.folded = true
@@ -162,8 +162,8 @@ func (g *TCP) tShow(a *App) {
 
 // tAward pays the pot (ties split, odd chips voided) and settles your Pair Plus.
 func (g *TCP) tAward(a *App, ws []int, shown bool) {
-	sh := g.pot / int64(len(ws))
-	g.voided += g.pot - sh*int64(len(ws))
+	sh := idiv(g.pot, Cash(len(ws)))
+	g.voided += g.pot - sh*Cash(len(ws))
 	for _, i := range ws {
 		s := g.seats[i]
 		s.won, s.tagC = sh, rgba(150, 110, 0, 240)
@@ -188,7 +188,7 @@ func (g *TCP) tAward(a *App, ws []int, shown bool) {
 	if g.ppBet > 0 {
 		net -= g.ppBet
 		pc := eval3(cardsOf(me.cs)) >> 16
-		if m := []int64{0, 1, 4, 6, 30, 40}[pc]; m > 0 && !me.folded {
+		if m := []Cash{0, 1, 4, 6, 30, 40}[pc]; m > 0 && !me.folded {
 			a.bal += mulS(g.ppBet, m+1)
 			net += mulS(g.ppBet, m+1)
 			g.ppNet = mulS(g.ppBet, m)
@@ -303,7 +303,7 @@ func (g *TCP) augTurn(a *App) bool {
 	return len(g.seats) > 0 && g.phase == 1 && g.turn == 0 && !g.twait && !a.busy() && !g.seats[0].folded
 }
 
-func (g *TCP) augPulse(a *App) (n int64) {
+func (g *TCP) augPulse(a *App) (n Cash) {
 	for _, s := range g.seats {
 		if amt := min(g.ante, s.stack); !s.me && !s.folded && amt > 0 {
 			s.stack -= amt

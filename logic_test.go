@@ -28,7 +28,7 @@ func TestEval(t *testing.T) {
 	}
 	for i := 1; i < len(order); i++ {
 		if eval5(order[i]) <= eval5(order[i-1]) {
-			t.Fatalf("order %d", i)
+			t.Fatalf("order %v", i)
 		}
 	}
 	if handName(eval5(order[13])) != "Royal Flush" || handName(bestHand(h("2c", "2d", "2h", "5s", "5c", "9d", "Kd"))) != "Full House" {
@@ -43,7 +43,7 @@ func TestHoldem(t *testing.T) {
 	a := &App{bal: 500, hook: func(*App) {}, seen: map[string]bool{}, owned: map[int]bool{0: true}, ownedFx: map[int]bool{0: true}}
 	g := newHoldem(a).(*Holdem)
 	hands := 0
-	var before int64
+	var before Cash
 	for it := 0; it < 3000000 && hands < 1000; it++ {
 		a.now += 0.05
 		a.runQueue()
@@ -51,7 +51,7 @@ func TestHoldem(t *testing.T) {
 			continue
 		}
 		if g.stage == -1 {
-			var tot int64
+			var tot Cash
 			for i, p := range g.p {
 				if i == 0 {
 					tot += a.bal
@@ -60,7 +60,7 @@ func TestHoldem(t *testing.T) {
 				}
 			}
 			if hands > 0 && tot != before {
-				t.Fatalf("hand %d chips %d != %d (%s)", hands, tot, before, g.msg)
+				t.Fatalf("hand %v chips %v != %v (%s)", hands, tot, before, g.msg)
 			}
 			if a.bal <= 0 {
 				a.bal = 500
@@ -92,7 +92,7 @@ func TestHoldem(t *testing.T) {
 			case r < 6:
 				g.do(a, 0, 1, 0)
 			case r < 9:
-				g.do(a, 0, 2, g.minTo()+int64(rand.Intn(5))*10)
+				g.do(a, 0, 2, g.minTo()+Cash(rand.Intn(5))*10)
 			default:
 				g.do(a, 0, 2, p.bet+p.stack)
 			}
@@ -101,7 +101,7 @@ func TestHoldem(t *testing.T) {
 		}
 	}
 	if hands < 1000 {
-		t.Fatalf("stalled at hand %d stage %d turn %d", hands, g.stage, g.turn)
+		t.Fatalf("stalled at hand %v stage %v turn %v", hands, g.stage, g.turn)
 	}
 }
 
@@ -109,7 +109,7 @@ func TestRTP(t *testing.T) {
 	// slots
 	g := newSlots(nil).(*Slots)
 	a := &App{bal: 0, hook: func(*App) {}}
-	var wag, ret int64
+	var wag, ret Cash
 	for i := 0; i < 300000; i++ {
 		g.wag = 1
 		for r := 0; r < 3; r++ {
@@ -145,16 +145,16 @@ func TestWatattac(t *testing.T) {
 	}
 	for i, c := range cases {
 		if got := iabs(wtTotal(c.hand, h(c.mid)[0]) - 20); got != c.want {
-			t.Fatalf("case %d: got %d want %d", i, got, c.want)
+			t.Fatalf("case %v: got %v want %v", i, got, c.want)
 		}
 	}
 	a := &App{bal: 500, hook: func(*App) {}, seen: map[string]bool{}, owned: map[int]bool{0: true}, ownedFx: map[int]bool{0: true}}
 	g := newWatattac(a).(*Watattac)
 	folds, raises, splits := 0, 0, 0
 	for hand := 0; hand < 3000; hand++ {
-		g.bet.amt = []int64{1, 5, 10, 25, 500, 2000}[rand.Intn(6)]
+		g.bet.amt = []Cash{1, 5, 10, 25, 500, 2000}[rand.Intn(6)]
 		if a.bal < g.bet.amt {
-			a.bal = g.bet.amt * int64(1+rand.Intn(12))
+			a.bal = g.bet.amt * Cash(1+rand.Intn(12))
 		}
 		g.voided, g.rebuys = 0, 0
 		before := a.bal + g.s[1].stack + g.s[2].stack
@@ -162,21 +162,21 @@ func TestWatattac(t *testing.T) {
 		dealRebuys := g.rebuys
 		for it := 0; g.phase != 0; it++ {
 			if g.rebuys != dealRebuys {
-				t.Fatalf("hand %d: a bot rebought mid-hand", hand)
+				t.Fatalf("hand %v: a bot rebought mid-hand", hand)
 			}
 			for j := 1; j < 3; j++ {
 				if !g.s[j].folded && g.owe(j) > g.s[j].stack {
-					t.Fatalf("hand %d: %s owes %d with %d", hand, g.s[j].name, g.owe(j), g.s[j].stack)
+					t.Fatalf("hand %v: %s owes %v with %v", hand, g.s[j].name, g.owe(j), g.s[j].stack)
 				}
 			}
 			if it > 20000 {
-				t.Fatalf("hand %d stalled phase %d turn %d", hand, g.phase, g.turn)
+				t.Fatalf("hand %v stalled phase %v turn %v", hand, g.phase, g.turn)
 			}
 			a.now += 0.05
 			a.runQueue()
 			a.flies = nil
 			if a.bal < 0 || g.s[1].stack < 0 || g.s[2].stack < 0 {
-				t.Fatalf("negative chips hand %d", hand)
+				t.Fatalf("negative chips hand %v", hand)
 			}
 			if g.phase == 1 && g.turn == 0 && !g.waiting && !a.busy() {
 				me := g.s[0]
@@ -189,7 +189,7 @@ func TestWatattac(t *testing.T) {
 					}
 				}
 				if g.owe(0) > a.bal {
-					t.Fatalf("hand %d: owe %d > bal %d", hand, g.owe(0), a.bal)
+					t.Fatalf("hand %v: owe %v > bal %v", hand, g.owe(0), a.bal)
 				}
 				switch r := rand.Intn(10); {
 				case r == 0:
@@ -210,7 +210,7 @@ func TestWatattac(t *testing.T) {
 		n := 0
 		for i, s := range g.s {
 			if len(s.cs) > 5 {
-				t.Fatalf("seat %d has %d cards", i, len(s.cs))
+				t.Fatalf("seat %v has %v cards", i, len(s.cs))
 			}
 			if s.won > 0 {
 				n++
@@ -221,10 +221,10 @@ func TestWatattac(t *testing.T) {
 		}
 		after := a.bal + g.s[1].stack + g.s[2].stack
 		if after != before+g.rebuys-g.voided {
-			t.Fatalf("hand %d: chips %d -> %d (rebuys %d voided %d)", hand, before, after, g.rebuys, g.voided)
+			t.Fatalf("hand %v: chips %v -> %v (rebuys %v voided %v)", hand, before, after, g.rebuys, g.voided)
 		}
 	}
-	t.Logf("folds %d raises %d splits %d", folds, raises, splits)
+	t.Logf("folds %v raises %v splits %v", folds, raises, splits)
 }
 
 func TestCrazy8(t *testing.T) {
@@ -232,7 +232,7 @@ func TestCrazy8(t *testing.T) {
 	g := newCrazy8(a).(*Crazy8)
 	wins, stuck := 0, 0
 	for hand := 0; hand < 1500; hand++ {
-		g.bet.amt = []int64{1, 5, 10, 25}[rand.Intn(4)]
+		g.bet.amt = []Cash{1, 5, 10, 25}[rand.Intn(4)]
 		if a.bal < g.bet.amt {
 			a.bal = 500
 		}
@@ -241,7 +241,7 @@ func TestCrazy8(t *testing.T) {
 		g.deal(a)
 		for it := 0; g.phase != 0; it++ {
 			if it > 200000 {
-				t.Fatalf("hand %d stalled turn %d stock %d pile %d", hand, g.turn, len(g.stock), len(g.pile))
+				t.Fatalf("hand %v stalled turn %v stock %v pile %v", hand, g.turn, len(g.stock), len(g.pile))
 			}
 			a.now += 0.05
 			a.runQueue()
@@ -252,7 +252,7 @@ func TestCrazy8(t *testing.T) {
 					tot += len(s.cs)
 				}
 				if tot != 52 {
-					t.Fatalf("hand %d: %d cards in play", hand, tot)
+					t.Fatalf("hand %v: %v cards in play", hand, tot)
 				}
 			}
 			if g.phase == 1 && g.turn == 0 && !g.waiting && !a.busy() {
@@ -279,17 +279,17 @@ func TestCrazy8(t *testing.T) {
 		}
 		after := a.bal + g.s[1].stack + g.s[2].stack
 		if after != before+g.rebuys-g.voided {
-			t.Fatalf("hand %d: chips %d -> %d (rebuys %d voided %d)", hand, before, after, g.rebuys, g.voided)
+			t.Fatalf("hand %v: chips %v -> %v (rebuys %v voided %v)", hand, before, after, g.rebuys, g.voided)
 		}
 	}
-	t.Logf("you won %d of 1500, blocked hands %d", wins, stuck)
+	t.Logf("you won %v of 1500, blocked hands %v", wins, stuck)
 }
 
 func newTestApp() *App {
 	return &App{bal: 500, hook: func(*App) {}, seen: map[string]bool{}, owned: map[int]bool{0: true}, ownedFx: map[int]bool{0: true}}
 }
 
-func seatChips(a *App, ss []*pSeat) int64 {
+func seatChips(a *App, ss []*pSeat) Cash {
 	t := a.bal
 	for _, s := range ss[1:] {
 		t += s.stack
@@ -304,7 +304,7 @@ func TestTCPTable(t *testing.T) {
 	for hand := 0; hand < 3000; hand++ {
 		g.nb = 1 + rand.Intn(6)
 		g.seats = fitSeats(g.seats, g.nb, 0, 0)
-		g.bet.amt = []int64{1, 5, 25, 500}[rand.Intn(4)]
+		g.bet.amt = []Cash{1, 5, 25, 500}[rand.Intn(4)]
 		g.pp = rand.Intn(2) == 0
 		if a.bal < g.bet.amt*3 {
 			a.bal = g.bet.amt * 10
@@ -314,14 +314,14 @@ func TestTCPTable(t *testing.T) {
 		g.tDeal(a)
 		for it := 0; g.phase != 0; it++ {
 			if it > 20000 {
-				t.Fatalf("hand %d stalled turn %d", hand, g.turn)
+				t.Fatalf("hand %v stalled turn %v", hand, g.turn)
 			}
 			a.now += 0.05
 			a.runQueue()
 			a.flies = nil
 			for _, s := range g.seats[1:] {
 				if s.stack < 0 {
-					t.Fatalf("hand %d: %s negative", hand, s.name)
+					t.Fatalf("hand %v: %s negative", hand, s.name)
 				}
 			}
 			if g.phase == 1 && g.turn == 0 && !g.twait && !a.busy() {
@@ -334,10 +334,10 @@ func TestTCPTable(t *testing.T) {
 		ppNet := g.ppNet // side bet against the house, outside the table's chips
 		after := seatChips(a, g.seats)
 		if after != before+g.rebuys-g.voided+ppNet {
-			t.Fatalf("hand %d (%d bots): chips %d -> %d (rebuys %d voided %d pp %d)", hand, g.nb, before, after, g.rebuys, g.voided, ppNet)
+			t.Fatalf("hand %v (%v bots): chips %v -> %v (rebuys %v voided %v pp %v)", hand, g.nb, before, after, g.rebuys, g.voided, ppNet)
 		}
 	}
-	t.Logf("you won %d of 3000", wins)
+	t.Logf("you won %v of 3000", wins)
 }
 
 func TestDraw5(t *testing.T) {
@@ -347,32 +347,32 @@ func TestDraw5(t *testing.T) {
 	for hand := 0; hand < 3000; hand++ {
 		g.nb = 1 + rand.Intn(5)
 		g.seats = fitSeats(g.seats, g.nb, 0, 0)
-		g.bet.amt = []int64{1, 5, 25, 500}[rand.Intn(4)]
+		g.bet.amt = []Cash{1, 5, 25, 500}[rand.Intn(4)]
 		if a.bal < g.bet.amt*8 {
-			a.bal = g.bet.amt * int64(8+rand.Intn(20))
+			a.bal = g.bet.amt * Cash(8+rand.Intn(20))
 		}
 		g.voided, g.rebuys = 0, 0
 		before := seatChips(a, g.seats)
 		g.deal(a)
 		for it := 0; g.phase != 0; it++ {
 			if it > 40000 {
-				t.Fatalf("hand %d stalled stage %d turn %d", hand, g.stage, g.turn)
+				t.Fatalf("hand %v stalled stage %v turn %v", hand, g.stage, g.turn)
 			}
 			a.now += 0.05
 			a.runQueue()
 			a.flies = nil
 			if a.bal < 0 {
-				t.Fatalf("hand %d: you went negative", hand)
+				t.Fatalf("hand %v: you went negative", hand)
 			}
 			for _, s := range g.seats[1:] {
 				if s.stack < 0 {
-					t.Fatalf("hand %d: %s negative", hand, s.name)
+					t.Fatalf("hand %v: %s negative", hand, s.name)
 				}
 			}
 			if g.phase == 1 && g.turn == 0 && !g.wait && !a.busy() {
 				me := g.seats[0]
 				if len(me.cs) != 5 {
-					t.Fatalf("hand %d: you hold %d cards", hand, len(me.cs))
+					t.Fatalf("hand %v: you hold %v cards", hand, len(me.cs))
 				}
 				if g.stage == 1 {
 					for _, c := range me.cs[:rand.Intn(4)] {
@@ -387,7 +387,7 @@ func TestDraw5(t *testing.T) {
 		live := 0
 		for _, s := range g.seats {
 			if len(s.cs) != 5 {
-				t.Fatalf("hand %d: %s holds %d cards", hand, s.name, len(s.cs))
+				t.Fatalf("hand %v: %s holds %v cards", hand, s.name, len(s.cs))
 			}
 			if !s.folded {
 				live++
@@ -400,10 +400,10 @@ func TestDraw5(t *testing.T) {
 			wins++
 		}
 		if after := seatChips(a, g.seats); after != before+g.rebuys-g.voided {
-			t.Fatalf("hand %d (%d bots): chips %d -> %d (rebuys %d voided %d)", hand, g.nb, before, after, g.rebuys, g.voided)
+			t.Fatalf("hand %v (%v bots): chips %v -> %v (rebuys %v voided %v)", hand, g.nb, before, after, g.rebuys, g.voided)
 		}
 	}
-	t.Logf("you won %d of 3000, showdowns %d", wins, shows)
+	t.Logf("you won %v of 3000, showdowns %v", wins, shows)
 }
 
 func TestBJPlusComp(t *testing.T) {
@@ -412,17 +412,17 @@ func TestBJPlusComp(t *testing.T) {
 	g.mode = 2
 	wins, refunds := 0, 0
 	for hand := 0; hand < 3000; hand++ {
-		g.bet.amt = []int64{1, 5, 25, 500}[rand.Intn(4)]
+		g.bet.amt = []Cash{1, 5, 25, 500}[rand.Intn(4)]
 		if a.bal < g.bet.amt*2 {
 			a.bal = g.bet.amt * 10
 		}
 		g.voided, g.rebuys = 0, 0
-		tot := func() int64 { return a.bal + g.s[0].stack + g.s[1].stack + g.s[3].stack }
+		tot := func() Cash { return a.bal + g.s[0].stack + g.s[1].stack + g.s[3].stack }
 		before := tot()
 		g.cDeal(a)
 		for it := 0; g.phase != 0; it++ {
 			if it > 20000 {
-				t.Fatalf("hand %d stalled turn %d oi %d", hand, g.turn, g.oi)
+				t.Fatalf("hand %v stalled turn %v oi %v", hand, g.turn, g.oi)
 			}
 			a.now += 0.05
 			a.runQueue()
@@ -448,7 +448,7 @@ func TestBJPlusComp(t *testing.T) {
 		}
 		for i, s := range g.s {
 			if !s.me && s.stack < 0 {
-				t.Fatalf("hand %d: seat %d negative", hand, i)
+				t.Fatalf("hand %v: seat %v negative", hand, i)
 			}
 		}
 		if g.s[bpMe].result > 0 {
@@ -458,10 +458,10 @@ func TestBJPlusComp(t *testing.T) {
 			refunds++
 		}
 		if after := tot(); after != before+g.rebuys-g.voided {
-			t.Fatalf("hand %d: chips %d -> %d (rebuys %d voided %d)", hand, before, after, g.rebuys, g.voided)
+			t.Fatalf("hand %v: chips %v -> %v (rebuys %v voided %v)", hand, before, after, g.rebuys, g.voided)
 		}
 	}
-	t.Logf("you won %d of 3000, all-bust refunds %d", wins, refunds)
+	t.Logf("you won %v of 3000, all-bust refunds %v", wins, refunds)
 }
 
 func TestScratch(t *testing.T) {
@@ -469,17 +469,17 @@ func TestScratch(t *testing.T) {
 	wins := 0
 	for i := 0; i < 2000000; i++ {
 		cells, win := scratchRoll()
-		count := map[int64]int{}
+		count := map[Cash]int{}
 		for _, c := range cells {
 			if c == 0 {
 				t.Fatal("empty panel")
 			}
 			count[c]++
 		}
-		three := int64(0)
+		three := Cash(0)
 		for m, n := range count {
 			if n > 3 {
-				t.Fatalf("%d appears %d times", m, n)
+				t.Fatalf("%v appears %v times", m, n)
 			}
 			if n == 3 {
 				if three != 0 {
@@ -489,7 +489,7 @@ func TestScratch(t *testing.T) {
 			}
 		}
 		if three != win {
-			t.Fatalf("ticket shows %d but pays %d", three, win)
+			t.Fatalf("ticket shows %v but pays %v", three, win)
 		}
 		wag++
 		ret += float64(win)
@@ -507,7 +507,7 @@ func TestScratch(t *testing.T) {
 func TestLuck(t *testing.T) {
 	for i := 1; i < len(graceLevels); i++ {
 		if graceLevels[i].price <= graceLevels[i].refill {
-			t.Fatalf("grace level %d costs %d but hands out %d", i, graceLevels[i].price, graceLevels[i].refill)
+			t.Fatalf("grace level %v costs %v but hands out %v", i, graceLevels[i].price, graceLevels[i].refill)
 		}
 	}
 	bust := func(luck float64) float64 {
@@ -519,7 +519,7 @@ func TestLuck(t *testing.T) {
 			hand := []*vcard{{c: c("Tc")}, {c: c("6d")}}
 			x := luckyDraw(d, bjScore(hand))
 			if len(d.c) != 51 {
-				t.Fatalf("deck has %d cards after a lucky draw", len(d.c))
+				t.Fatalf("deck has %v cards after a lucky draw", len(d.c))
 			}
 			if bjTotal(append(hand, &vcard{c: x})) > 21 {
 				busts++
@@ -535,7 +535,7 @@ func TestLuck(t *testing.T) {
 }
 
 func TestWallet(t *testing.T) {
-	cases := []struct{ sb, st, ret, want int64 }{
+	cases := []struct{ sb, st, ret, want Cash }{
 		{100, 100, 200, 100}, // win: blue stake back, profit is green
 		{100, 100, 0, 0},
 		{100, 100, 100, 100}, // push
@@ -545,7 +545,7 @@ func TestWallet(t *testing.T) {
 	}
 	for i, c := range cases {
 		if got := blueBack(c.sb, c.st, c.ret); got != c.want {
-			t.Fatalf("case %d: got %d want %d", i, got, c.want)
+			t.Fatalf("case %v: got %v want %v", i, got, c.want)
 		}
 	}
 	// a full round through the frame accounting
@@ -557,13 +557,13 @@ func TestWallet(t *testing.T) {
 	a.bal -= 100
 	a.account()
 	if a.blue != 400 || a.green() != 0 {
-		t.Fatalf("after bet: blue %d green %d", a.blue, a.green())
+		t.Fatalf("after bet: blue %v green %v", a.blue, a.green())
 	}
 	a.bal += 300
 	g.spinning = false
 	a.account()
 	if a.blue != 500 || a.green() != 200 || a.bal != 700 {
-		t.Fatalf("after win: blue %d green %d bal %d", a.blue, a.green(), a.bal)
+		t.Fatalf("after win: blue %v green %v bal %v", a.blue, a.green(), a.bal)
 	}
 }
 
@@ -573,31 +573,31 @@ func TestChanceLuck(t *testing.T) {
 		g := newCraps(nil).(*Craps)
 		a := &App{hook: func(*App) {}}
 		for k := range g.bets {
-			g.bets[k] = int64(rand.Intn(4)) * 5
+			g.bets[k] = Cash(rand.Intn(4)) * 5
 		}
 		if rand.Intn(2) == 0 {
 			g.point = []int{4, 5, 6, 8, 9, 10}[rand.Intn(6)]
 			g.bets[1] = 0
 		}
 		g.d = [2]int{1 + rand.Intn(6), 1 + rand.Intn(6)}
-		var staked int64
+		var staked Cash
 		for _, b := range g.bets {
 			staked += b
 		}
 		want := g.net(g.d[0] + g.d[1])
 		g.resolve(a)
-		var left int64
+		var left Cash
 		for _, b := range g.bets {
 			left += b
 		}
 		if got := a.bal + left - staked; got != want {
-			t.Fatalf("craps net: look-ahead %d, resolve %d (roll %v point %d)", want, got, g.d, g.point)
+			t.Fatalf("craps net: look-ahead %v, resolve %v (roll %v point %v)", want, got, g.d, g.point)
 		}
 	}
 	// slots: payout with and without a re-roll
 	g := newSlots(nil).(*Slots)
 	for _, lc := range []float64{0, 0.6} {
-		var ret int64
+		var ret Cash
 		const n = 200000
 		for i := 0; i < n; i++ {
 			roll := func() (to [3]float64) {
@@ -643,7 +643,7 @@ func TestRoyalty(t *testing.T) {
 	bal, pot := a.bal, g.pot
 	ws, why := g.royalWinners(a, []int{0, 1})
 	if len(ws) != 1 || ws[0] != 0 || why == "" || a.bal != bal-10 || g.pot != pot+30 {
-		t.Fatalf("royal 21: %v %q bal %d pot %d", ws, why, a.bal-bal, g.pot-pot)
+		t.Fatalf("royal 21: %v %q bal %v pot %v", ws, why, a.bal-bal, g.pot-pot)
 	}
 }
 
@@ -659,11 +659,11 @@ func TestHostKeepsSeat(t *testing.T) {
 	for i := 0; i < 6; i++ {
 		h.rotate(float64(10 + i))
 		if h.seats[0] != host && h.seats[1] != host {
-			t.Fatalf("host lost their seat on rotation %d", i)
+			t.Fatalf("host lost their seat on rotation %v", i)
 		}
 	}
 	if len(h.queue) != 1 || len(h.seats) != 2 {
-		t.Fatalf("seats %d queue %d", len(h.seats), len(h.queue))
+		t.Fatalf("seats %v queue %v", len(h.seats), len(h.queue))
 	}
 }
 
@@ -676,7 +676,7 @@ func TestNetGames(t *testing.T) {
 		h.game = h.mk()
 		host := &nPlayer{name: "host", local: true, bot: true, chips: 1 << 40}
 		h.add(host, 0)
-		now, pot0 := 0.0, int64(0)
+		now, pot0 := 0.0, Cash(0)
 		for step := 0; step < 60000 && h.hands < 300; step++ {
 			now += 0.25
 			h.step(now)
@@ -693,13 +693,13 @@ func TestNetGames(t *testing.T) {
 			}
 			for _, p := range h.seats {
 				if p.chips < 0 {
-					t.Fatalf("%s: %s has %d chips", def.name, p.name, p.chips)
+					t.Fatalf("%s: %s has %v chips", def.name, p.name, p.chips)
 				}
 			}
 			h.view(host, now)
 		}
 		if h.hands < 300 {
-			t.Fatalf("%s: stuck after %d hands", def.name, h.hands)
+			t.Fatalf("%s: stuck after %v hands", def.name, h.hands)
 		}
 		_ = pot0
 	}
@@ -714,12 +714,12 @@ func TestAugments(t *testing.T) {
 		a.augWin(1000)
 	}
 	if a.bal != 500+2*250 || a.pulse != 12 {
-		t.Fatalf("gold/pulse: bal %d pulse %d", a.bal, a.pulse)
+		t.Fatalf("gold/pulse: bal %v pulse %v", a.bal, a.pulse)
 	}
 	a.slots = [2]int{0, 3}
 	a.aug[0], a.aug[3] = 5, 5
 	if a.augLuck() != 25 {
-		t.Fatalf("luck %d", a.augLuck())
+		t.Fatalf("luck %v", a.augLuck())
 	}
 	n := map[int]int{}
 	for i := 0; i < 100000; i++ {
@@ -730,7 +730,7 @@ func TestAugments(t *testing.T) {
 	}
 	for i := 0; i < 20000; i++ { // the top crate never gives Common or Rare
 		if r := rollAug(crates[3].odds).r; r < 3 {
-			t.Fatalf("royal crate gave rarity %d", r)
+			t.Fatalf("royal crate gave rarity %v", r)
 		}
 	}
 	for _, c := range crates {
@@ -781,29 +781,38 @@ func TestLuckTries(t *testing.T) {
 	}
 }
 
-func TestMoneyCap(t *testing.T) {
-	if mulS(maxCash, 35) != maxCash || mulS(4e18, 3) != maxCash || mulS(100, 35) != 3500 || mulS(5, 0) != 0 {
-		t.Fatal("mulS")
+func TestBigMoney(t *testing.T) {
+	// far past where a 64-bit whole number wraps round
+	if mulS(9e18, 35) != 3.15e20 || sumS(9e18, 9e18) != 1.8e19 || mulS(5, 0) != 0 {
+		t.Fatal("big sums went wrong")
 	}
-	if sumS(maxCash, maxCash, 5) != maxCash || sumS(1, 2, 3) != 6 {
-		t.Fatal("sumS")
-	}
-	if cashF(1e30) != maxCash || cashF(-5) != 0 || cashF(1234.9) != 1234 {
-		t.Fatal("cashF")
+	if idiv(7, 2) != 3 || imod(7, 2) != 1 || idiv(1e30, 4) != 2.5e29 || cashF(1234.9) != 1234 {
+		t.Fatal("whole-number maths")
 	}
 	if blueBack(7500, 8e18, 4e18) != 3750 {
-		t.Fatal("blueBack overflowed")
+		t.Fatal("blueBack")
 	}
-	a := &App{}
-	a.lastBal, a.bal = 8e18, 8e18
-	a.bal += maxCash // wraps negative
-	a.capBal()
-	if a.bal != maxCash {
-		t.Fatal("wrapped balance not caught:", a.bal)
+	old := shortNums
+	defer func() { shortNums = old }()
+	shortNums = false
+	for n, want := range map[Cash]string{1234567: "1,234,567", 999: "999", 9.2e18: "9.2Qi", 2e21: "2Sx", 1.55e28: "15.5Oc", 3e40: "3.00e40", -5000: "-5,000"} {
+		if got := fmtN(n); got != want {
+			t.Fatalf("fmtN(%v) = %s, want %s", float64(n), got, want)
+		}
 	}
-	a.lastBal, a.bal = 100, -50 // a small negative is not an overflow
-	a.capBal()
-	if a.bal != -50 {
-		t.Fatal("capBal too eager")
+	shortNums = true
+	if fmtN(1234567) != "1.2M" || fmtN(1e15) != "1Q" {
+		t.Fatal("short numbers")
+	}
+	if c := pileCols(3e30); len(c) == 0 || c[0].d != 1e15 || c[0].n != 1000 {
+		t.Fatal("pile of a huge amount", c)
+	}
+	if len(skinLuck) != len(skins) || len(fxLuck) != len(effects) {
+		t.Fatal("luck tables out of step", len(skins), len(effects))
+	}
+	for _, k := range skins[21:] {
+		if _, ok := fancies[k.name]; !ok {
+			t.Fatal("no artwork for", k.name)
+		}
 	}
 }
