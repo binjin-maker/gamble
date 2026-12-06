@@ -187,10 +187,10 @@ func rollBotSkins() {
 
 // botRefill is the between-hands look at a bot's bankroll. need is what it has to cover,
 // target what a normal rebuy would bring it to. A bot whose pile has got silly for this
-// room (or who'd have to reload a silly amount) leaves and someone new takes the seat.
+// room and these stakes leaves and someone new takes the seat; otherwise it just reloads.
 // Returns how many chips appeared or left with them, and a line for the seat to say.
 func (a *App) botRefill(name *string, stack *Cash, x, y float64, need, target Cash) (Cash, string) {
-	lim := 30 * botStack(*name)
+	lim := 30 * max(botStack(*name), target, need) // "silly" is judged against the stakes in play
 	rich, short := *stack > lim, *stack < need
 	if !rich && !short {
 		return 0, ""
@@ -198,7 +198,7 @@ func (a *App) botRefill(name *string, stack *Cash, x, y float64, need, target Ca
 	old, was := *name, *stack
 	to := max(botStack(old), target)
 	line := pick("Reloading. ", "Buying back in. ", "More chips. ")
-	if rich || to > lim {
+	if rich {
 		var free []string
 		for _, n := range botExtras {
 			if !extraUsed[n] && n != old {
@@ -222,11 +222,7 @@ func (a *App) botRefill(name *string, stack *Cash, x, y float64, need, target Ca
 		if to < need {
 			to = max(to, target)
 		}
-		if rich {
-			a.say(old + " cashes out with " + fmtN(was) + ". " + *name + " takes the seat.")
-		} else {
-			a.say(old + " is out. " + *name + " takes the seat.")
-		}
+		a.say(old + " cashes out with " + fmtN(was) + ". " + *name + " takes the seat.")
 		line = pick("Deal me in. ", "Room for one more? ", "Evening, all. ")
 	}
 	*stack = to

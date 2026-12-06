@@ -829,3 +829,15 @@ func TestParseCash(t *testing.T) {
 		}
 	}
 }
+
+func TestBotsStayAtHugeStakes(t *testing.T) {
+	a := &App{}
+	name, stack := "Cash", Cash(0)
+	for i := 0; i < 20; i++ {
+		stack = 0
+		a.botRefill(&name, &stack, 0, 0, 1e21, 1e22)
+		if name != "Cash" || stack != 1e22 {
+			t.Fatal("bot swapped out or short:", name, float64(stack))
+		}
+	}
+}
