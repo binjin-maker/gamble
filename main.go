@@ -279,6 +279,9 @@ func (a *App) Draw(screen *ebiten.Image) {
 	}
 	luckChance = float64(luckLevels[a.luckLv].pct+skinLuck[a.skin]+fxLuck[a.fx]+a.augLuck())/100 + tbl().luck
 	luckChance = min(luckChance, 0.99) // everything stacked would pass 100%: 99 is the ceiling
+	if noLuck {
+		luckChance = 0
+	}
 	a.runQueue()
 	feltBG()
 	tableDecor()
@@ -386,7 +389,7 @@ func (a *App) bar(title string, showHome bool) bool {
 	a.title = title
 	hv := showHome && a.hot(18, 14, 64, 60)
 	hs := a.hot(1198, 14, 64, 60)
-	spriteAbs(fmt.Sprint("bar|", title, showHome, hv, hs, a.sound, a.bal, a.blue, luckPct()), 0, 0, 1280, 84, func() { a.barRaw(title, showHome, hv, hs) })
+	spriteAbs(fmt.Sprint("bar|", title, showHome, hv, hs, a.sound, a.bal, a.blue, luckPct(), noLuck), 0, 0, 1280, 84, func() { a.barRaw(title, showHome, hv, hs) })
 	if hs && a.click {
 		a.sound = !a.sound
 		sfx("click")
@@ -421,7 +424,11 @@ func (a *App) barRaw(title string, showHome, hv, hs bool) {
 			circle(lx+13+p[0], 42+p[1], 7, rgb(60, 200, 90))
 		}
 		circle(lx+13, 42, 3, rgb(150, 240, 160))
-		otxtRaw(fmt.Sprintf("+%d%% luck", luckPct()), lx+32, 45, 22, rgb(150, 240, 160), -1)
+		lt := fmt.Sprintf("+%d%% luck", luckPct())
+		if noLuck {
+			lt = "luck off"
+		}
+		otxtRaw(lt, lx+32, 45, 22, rgb(150, 240, 160), -1)
 	}
 	c := rgb(14, 14, 14)
 	if hv {

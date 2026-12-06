@@ -326,8 +326,16 @@ func (m *Menu) Frame(a *App) {
 	if shortNums {
 		sl = "Short numbers: on"
 	}
-	if a.button(sl, 334, 32, 176, 30, true) {
+	if a.button(sl, 334, 18, 176, 28, true) {
 		shortNums = !shortNums
+		a.save()
+	}
+	ll := "Luck: on"
+	if noLuck {
+		ll = "Luck: off (fair play)"
+	}
+	if a.button(ll, 334, 50, 176, 28, true) {
+		noLuck = !noLuck
 		a.save()
 	}
 }

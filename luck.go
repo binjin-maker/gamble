@@ -16,6 +16,9 @@ var graceLevels = []struct {
 
 var luckChance float64
 
+// noLuck is the menu setting that switches all luck off, for a fair game.
+var noLuck bool
+
 func (a *App) refill() Cash { return graceLevels[a.grace].refill }
 
 // luckyDraw deals the next card. With your Luck chance it peeks at one more and gives you
