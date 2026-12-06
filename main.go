@@ -295,6 +295,7 @@ func (a *App) Draw(screen *ebiten.Image) {
 		curTable = 0
 	}
 	luckChance = float64(luckLevels[a.luckLv].pct+skinLuck[a.skin]+fxLuck[a.fx]+a.augLuck())/100 + tbl().luck
+	luckChance = min(luckChance, 0.99) // everything stacked would pass 100%: 99 is the ceiling
 	a.runQueue()
 	feltBG()
 	tableDecor()
