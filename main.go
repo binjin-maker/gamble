@@ -360,7 +360,7 @@ func (a *App) Draw(screen *ebiten.Image) {
 	case *Shop:
 		what = "Browsing the shop"
 	case *Net:
-		what = "Playing online"
+		what = sc.status()
 	default:
 		_ = sc
 		if a.title != "" {

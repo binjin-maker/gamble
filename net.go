@@ -412,16 +412,17 @@ var netGames = []netGameDef{
 var netFees = []int64{0, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 50000, 100000}
 
 type Net struct {
-	mode  int // 0 browsing, 1 setting up a table, 2 at a table
-	mq    *mqClient
-	cid   string
-	list  map[string]srvInfo
-	gameI int
-	stI   int
-	seats int
-	feeI  int
-	botsN int
-	upT   float64 // when the table list started loading
+	mode     int // 0 browsing, 1 setting up a table, 2 at a table
+	mq       *mqClient
+	cid      string
+	list     map[string]srvInfo
+	gameI    int
+	stI      int
+	seats    int
+	feeI     int
+	botsN    int
+	upT      float64 // when the table list started loading
+	hostName string
 
 	setOpen bool              // host settings panel
 	bub     map[string]string // chat bubbles over seats
@@ -458,6 +459,19 @@ func newNet(a *App) Scene {
 	s.mq = mqDial("")
 	s.mq.Sub(netPre + "list/+")
 	return s
+}
+
+// status is the line shown on Discord.
+func (s *Net) status() string {
+	switch {
+	case s.mode != 2:
+		return "Multiplayer: browsing tables"
+	case s.host != nil:
+		return fmt.Sprintf("Multiplayer: hosting %s (%d at the table)", s.host.info.Game, len(s.host.seats))
+	case s.view != nil:
+		return "Multiplayer: " + s.view.Game + " at " + s.hostName + "'s table"
+	}
+	return "Multiplayer: joining a table"
 }
 
 func (s *Net) Idle() bool { return s.mode != 2 || s.view == nil || !s.view.Live }
@@ -539,6 +553,7 @@ func (s *Net) resetTable() {
 
 func (s *Net) join(a *App, id string) {
 	s.sid, s.mode, s.host = id, 2, nil
+	s.hostName = s.list[id].Name
 	s.resetTable()
 	s.synced = a.bal
 	s.mq.Sub(s.topic("out"))
