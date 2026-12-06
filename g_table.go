@@ -9,13 +9,15 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 )
 
-type ChipSel struct{ d int64 }
+type ChipSel struct {
+	d     int64
+	slots []traySlot
+}
 
 func (c *ChipSel) pos() (float64, float64) {
-	for i, d := range chipDenoms {
-		if d == c.d {
-			x, y := trayPos(i)
-			return x, y - 6
+	for _, t := range c.slots {
+		if t.d == c.d {
+			return t.x, t.y - 6
 		}
 	}
 	return 62, 656
@@ -23,25 +25,31 @@ func (c *ChipSel) pos() (float64, float64) {
 
 func (c *ChipSel) ui(a *App, total int64) {
 	otxt("On table: "+fmtN(total), 34, 598, 30, cWhite, -1)
-	if c.d > a.bal {
-		for _, d := range chipDenoms {
-			if d <= a.bal || d == 1 {
-				c.d = d
+	c.slots = tray(a.bal + total)
+	have := false
+	for _, t := range c.slots {
+		have = have || t.d == c.d
+	}
+	if c.d > a.bal || !have {
+		c.d = c.slots[0].d
+		for _, t := range c.slots {
+			if t.d <= a.bal {
+				c.d = t.d
 			}
 		}
 	}
-	for i, d := range chipDenoms {
-		x, y := trayPos(i)
+	for _, t := range c.slots {
+		x, y, d := t.x, t.y, t.d
 		if d > a.bal {
-			chipGrey(x, y, trayR, d)
+			chipGrey(x, y, t.r, d)
 			continue
 		}
-		hov := math.Hypot(a.mx-x, a.my-y) < trayR+1
+		hov := math.Hypot(a.mx-x, a.my-y) < t.r+1
 		if d == c.d {
 			y -= 6
-			sprite("selring", x-28, y-28, 56, 56, func() { circle(28, 28, trayR+4, cGold) })
+			sprite(fmt.Sprint("selring", t.r), x-32, y-32, 64, 64, func() { circle(32, 32, t.r+4, cGold) })
 		}
-		chip(x, y, trayR, d, true)
+		chip(x, y, t.r, d, true)
 		if hov && a.click {
 			c.d = d
 			sfx("chip")
@@ -81,7 +89,7 @@ type Roulette struct {
 }
 
 func newRoulette(a *App) Scene {
-	return &Roulette{sel: ChipSel{5}, bets: map[int]int64{}, vis: map[int]int64{}, shown: -1}
+	return &Roulette{sel: ChipSel{d: 5}, bets: map[int]int64{}, vis: map[int]int64{}, shown: -1}
 }
 func (g *Roulette) Idle() bool { return !g.spinning && g.total() == 0 }
 
@@ -385,7 +393,7 @@ type Craps struct {
 	vis     [5]int64
 }
 
-func newCraps(a *App) Scene { return &Craps{sel: ChipSel{5}, d: [2]int{3, 4}} }
+func newCraps(a *App) Scene { return &Craps{sel: ChipSel{d: 5}, d: [2]int{3, 4}} }
 func (g *Craps) Idle() bool {
 	return !g.rolling && g.total() == 0
 }

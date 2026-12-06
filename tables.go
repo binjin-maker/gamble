@@ -26,6 +26,10 @@ var tables = []Table{
 		stack: 100000, blind: 2000, minBet: 1000, luck: 0.15, house: "Pure Gold",
 		games: []string{"Texas Hold'em", "Five Card Draw", "Three Card Poker", "Blackjack+", "Watattac", "Baccarat"},
 		in:    [3]float32{0.30, 0.06, 0.09}, out: [3]float32{0.04, 0.02, 0.03}, base: rgb(10, 5, 8)},
+	{name: "Billionaire's Table", blurb: "+20% luck  ·  billion-buckaroo stacks  ·  1,000,000 minimum", lock: "Own the Obsidian or Cosmic skin to sit at the Billionaire's Table",
+		stack: 1000000000, blind: 2000000, minBet: 1000000, luck: 0.20, house: "Cosmic",
+		games: []string{"Texas Hold'em", "Five Card Draw", "Three Card Poker", "Blackjack+", "Watattac", "Baccarat", "Hi-Lo"},
+		in:    [3]float32{0.13, 0.13, 0.19}, out: [3]float32{0.01, 0.01, 0.03}, base: rgb(3, 3, 8)},
 }
 
 var curTable int
@@ -65,8 +69,11 @@ func (t *Table) has(game string) bool {
 }
 
 func (a *App) tableOpen(i int) bool {
-	vip := a.owned[skinIdx("Pure Gold")] || a.owned[skinIdx("Diamond")]
+	bil := a.owned[skinIdx("Obsidian")] || a.owned[skinIdx("Cosmic")]
+	vip := bil || a.owned[skinIdx("Pure Gold")] || a.owned[skinIdx("Diamond")] || a.owned[skinIdx("Ruby")]
 	switch i {
+	case 3:
+		return bil
 	case 1:
 		return vip || a.owned[skinIdx("Neon")] || a.owned[skinIdx("Ice")]
 	case 2:
@@ -108,6 +115,17 @@ func rollSkin() int {
 		if r < 0.3 {
 			s = "Diamond"
 		}
+	case 3:
+		switch {
+		case r < 0.4:
+			s = "Obsidian"
+		case r < 0.7:
+			s = "Ruby"
+		case r < 0.9:
+			s = "Cosmic"
+		default:
+			s = "Diamond"
+		}
 	}
 	return skinIdx(s)
 }
@@ -127,6 +145,8 @@ func rollFx(skin int) int {
 	switch curTable {
 	case 1:
 		return pick("Stardust", "Neon Bolt", "Neon Bolt", "Frost", "Confetti", "Blue Flame", "Comet", "Rainbow")
+	case 3:
+		return pick("Diamond Dust", "Diamond Dust", "Galaxy", "Pure Gold Sparkles")
 	case 2:
 		if skins[skin].name == "Diamond" {
 			return pick("Diamond Dust", "Diamond Dust", "Galaxy")
@@ -217,6 +237,24 @@ func tableDecor() {
 				line(0, y, 1280, y, 7, rgba(255, 60, 210, 50))
 				line(0, y, 1280, y, 2.5, rgb(255, 120, 225))
 				line(0, y+5, 1280, y+5, 1.5, rgba(70, 232, 255, 200))
+			}
+		})
+	case 3:
+		spriteAbs("decor3", 0, 0, 1280, 720, func() {
+			seed := uint32(77)
+			for i := 0; i < 150; i++ { // a night sky
+				seed = seed*1664525 + 1013904223
+				x, y := float64(seed>>8%1280), float64(seed>>19%720)
+				if i%11 == 0 {
+					star(x, y, 5, rgba(255, 255, 255, 110))
+				} else {
+					circle(x, y, 1+float64(seed>>30)/2, rgba(255, 255, 255, 70))
+				}
+			}
+			rrectS(5, 5, 1270, 710, 14, 2.5, rgb(226, 232, 242))
+			rrectS(10, 10, 1260, 700, 10, 1, rgba(255, 214, 80, 200))
+			for _, p := range [][2]float64{{5, 360}, {1275, 360}, {640, 5}, {640, 715}, {5, 5}, {1275, 5}, {5, 715}, {1275, 715}} {
+				poly(rgb(255, 214, 80), p[0], p[1]-9, p[0]+9, p[1], p[0], p[1]+9, p[0]-9, p[1])
 			}
 		})
 	case 2:

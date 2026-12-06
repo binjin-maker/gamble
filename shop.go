@@ -91,23 +91,27 @@ func (s *Shop) Frame(a *App) {
 	}
 	if s.tab == 0 {
 		for i, k := range skins {
-			x, y := shopPos(i)
+			// seven narrow tiles a row, like the effects
+			const fw = 164.0
+			x, y := 36+float64(i%7)*174, 150+float64(i/7)*262
 			eq := a.skin == i
-			shopTile(fmt.Sprint("shop|", i, eq), x, y, shopW, eq, k.name)
-			drawCardS(i, 52, x+shopW/2-52, y+82, 0.7, -0.12, 1, 1)
-			drawCardS(i, 37, x+shopW/2, y+80, 0.7, 0, 1, 1)
-			drawCardS(i, 51, x+shopW/2+52, y+82, 0.7, 0.12, 1, 1)
+			shopTile(fmt.Sprint("shop|", i, eq), x, y, fw, eq, k.name)
+			drawCardS(i, 52, x+fw/2-38, y+90, 0.58, -0.12, 1, 1)
+			drawCardS(i, 37, x+fw/2, y+88, 0.58, 0, 1, 1)
+			drawCardS(i, 51, x+fw/2+38, y+90, 0.58, 0.12, 1, 1)
 			if skinLuck[i] > 0 {
-				txt(fmt.Sprintf("+%d%% luck", skinLuck[i]), x+shopW-12, y+17, 15, cGold, 1)
+				txt(fmt.Sprintf("+%d%% luck", skinLuck[i]), x+fw-9, y+17, 14, cGold, 1)
 			}
-			// what else owning it gets you
+			// which room owning it gets you into
 			switch k.name {
 			case "Neon", "Ice":
-				txt("Club access", x+12, y+17, 15, rgb(255, 130, 225), -1)
-			case "Pure Gold", "Diamond":
-				txt("VIP access", x+12, y+17, 15, rgb(255, 232, 150), -1)
+				txt("Club", x+10, y+17, 14, rgb(255, 130, 225), -1)
+			case "Pure Gold", "Diamond", "Ruby":
+				txt("VIP", x+10, y+17, 14, rgb(255, 232, 150), -1)
+			case "Obsidian", "Cosmic":
+				txt("Billionaire", x+10, y+17, 14, rgb(170, 230, 255), -1)
 			}
-			if r := a.shopBuy(x, y, shopW, a.owned[i], eq, k.price); r > 0 {
+			if r := a.shopBuy(x, y, fw, a.owned[i], eq, k.price); r > 0 {
 				a.owned[i] = true
 				a.skin, curSkin = i, i
 				a.save()

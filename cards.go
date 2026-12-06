@@ -278,23 +278,24 @@ func (b *BetSel) ui(a *App, on bool) {
 	} else if on && !b.ok(a) && b.amt <= a.bal {
 		txt("table minimum "+fmtN(tbl().minBet), 34+txtW("Bet: "+fmtN(b.amt), 30)+14, 600, 17, rgb(255, 200, 90), -1)
 	}
-	for i, d := range chipDenoms {
-		x, y := trayPos(i)
+	slots := tray(a.bal + b.amt)
+	for _, t := range slots {
+		x, y, d := t.x, t.y, t.d
 		afford := a.bal-b.amt >= d
 		if !on {
 			afford = a.bal >= d
 		}
 		ok := on && afford
-		hov := ok && math.Hypot(a.mx-x, a.my-y) < trayR+1
+		hov := ok && math.Hypot(a.mx-x, a.my-y) < t.r+1
 		if hov {
 			y -= 4
 		}
 		if !afford {
-			chipGrey(x, y, trayR, d)
+			chipGrey(x, y, t.r, d)
 		} else {
-			chip(x, y, trayR, d, true)
+			chip(x, y, t.r, d, true)
 			if !on {
-				sprite("chipdim", x-24, y-24, 48, 48, func() { circle(24, 24, trayR+1, rgba(0, 40, 10, 150)) })
+				sprite(fmt.Sprint("chipdim", t.r), x-30, y-30, 60, 60, func() { circle(30, 30, t.r+1, rgba(0, 40, 10, 150)) })
 			}
 		}
 		if hov && a.click {
@@ -302,7 +303,7 @@ func (b *BetSel) ui(a *App, on bool) {
 			b.want = b.amt
 			b.flying++
 			tx, ty := pileTop(b.sx, b.sy, b.r, b.amt, d)
-			a.fly(d, x, y, tx, ty, trayR, b.r, 0, func() {
+			a.fly(d, x, y, tx, ty, t.r, b.r, 0, func() {
 				b.flying--
 				b.shown = min(b.shown+d, b.amt)
 				sfx("chip")
@@ -311,12 +312,13 @@ func (b *BetSel) ui(a *App, on bool) {
 	}
 	if a.button("Clear", 372, 578, 92, 40, on && b.amt > 0) {
 		for i, c := range pileCols(b.shown) {
-			for k, d := range chipDenoms {
-				if d == c.d {
-					tx, ty := trayPos(k)
-					a.fly(d, b.sx, b.sy, tx, ty, b.r, trayR, float64(i)*0.05, nil)
+			tx, ty := 62.0, 664.0
+			for _, t := range slots {
+				if t.d == c.d {
+					tx, ty = t.x, t.y
 				}
 			}
+			a.fly(c.d, b.sx, b.sy, tx, ty, b.r, trayR, float64(i)*0.05, nil)
 		}
 		b.amt, b.shown, b.flying, b.want = 0, 0, 0, 0
 	}

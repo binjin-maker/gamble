@@ -296,7 +296,7 @@ func (m *Menu) Frame(a *App) {
 	}
 	// pick a room
 	for i := range tables {
-		x, open := 373+float64(i)*182, a.tableOpen(i)
+		x, open := 290+float64(i)*182, a.tableOpen(i)
 		name := tables[i].name
 		if !open {
 			name += "  (locked)"
@@ -317,5 +317,5 @@ func (m *Menu) Frame(a *App) {
 		s += "  ·  " + st
 	}
 	txt(s, 43, 690, 16, rgba(255, 255, 255, 150), -1)
-	txt("F11 fullscreen  ·  Esc back to lobby", 1237, 690, 16, rgba(255, 255, 255, 150), 1)
+	txt("F11 fullscreen", 1237, 690, 16, rgba(255, 255, 255, 150), 1)
 }
