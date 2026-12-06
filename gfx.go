@@ -1720,37 +1720,42 @@ func chipHuge(x, y, r float64, d Cash, label bool) {
 	}
 }
 
-// chipTechno: black glass with neon traces. It is worth whatever you set it to.
+// technoCol is the Techno Chip's neon: it runs through the spectrum by value, red at the
+// bottom to violet at a sextillion and beyond.
+func technoCol(d Cash) col {
+	t := math.Log10(math.Max(1, float64(d))) / 21
+	return hsv(0.77 * math.Min(1, t))
+}
+
+// chipTechno: black glass with a fat neon strip. It is worth whatever you set it to.
 func chipTechno(x, y, r float64, d Cash, label bool) {
-	cy, mg := rgb(60, 240, 255), rgb(255, 70, 220)
+	n := technoCol(d)
+	pale := rgb(uint8((int(n.R)+255)/2), uint8((int(n.G)+255)/2), uint8((int(n.B)+255)/2))
 	circle(x, y+r*0.1, r, rgba(0, 0, 0, 110))
-	circle(x, y, r, cy)
-	circle(x, y, r*0.93, rgb(6, 8, 18))
-	for i := 0; i < 12; i++ {
-		a := float64(i) * math.Pi / 6
-		c := cy
-		if i%2 == 1 {
-			c = mg
-		}
-		x0, y0 := x+r*0.9*math.Cos(a), y+r*0.9*math.Sin(a)
-		x1, y1 := x+r*0.72*math.Cos(a), y+r*0.72*math.Sin(a)
-		line(x0, y0, x1, y1, r*0.05, c)
-		x2, y2 := x+r*0.62*math.Cos(a+0.26), y+r*0.62*math.Sin(a+0.26)
-		line(x1, y1, x2, y2, r*0.05, c)
-		circle(x2, y2, r*0.045, c)
+	circle(x, y, r, rgb(4, 5, 12))
+	// the strip: a wide glow with a hot core
+	ring(x, y, r*0.84, r*0.3, rgba(n.R, n.G, n.B, 70))
+	ring(x, y, r*0.84, r*0.17, n)
+	ring(x, y, r*0.84, r*0.05, pale)
+	for i := 0; i < 8; i++ {
+		a := float64(i) * math.Pi / 4
+		x0, y0 := x+r*0.74*math.Cos(a), y+r*0.74*math.Sin(a)
+		x1, y1 := x+r*0.56*math.Cos(a+0.3), y+r*0.56*math.Sin(a+0.3)
+		line(x0, y0, x1, y1, r*0.09, n)
+		circle(x1, y1, r*0.075, pale)
 	}
-	ring(x, y, r*0.56, r*0.05, mg)
-	circle(x, y, r*0.52, rgb(10, 16, 34))
+	circle(x, y, r*0.5, rgb(8, 10, 22))
+	ring(x, y, r*0.5, r*0.07, n)
 	if label {
 		s := fmtT(d)
 		if d >= 1e6 {
 			s = shortN(float64(d))
 		}
 		sz := r * 0.5
-		if tw := txtW(s, sz); tw > r*0.92 {
-			sz *= r * 0.92 / tw
+		if tw := txtW(s, sz); tw > r*0.84 {
+			sz *= r * 0.84 / tw
 		}
-		txt(s, x, y, sz, cy, 0)
+		txt(s, x, y, sz, pale, 0)
 	}
 }
 
@@ -2131,9 +2136,26 @@ type pileCol struct {
 // every chip, biggest first
 var pileDs = []Cash{1000000000000000, 1000000000, 500000000, 100000000, 50000000, 10000000, 1000000, 100000, 10000, 5000, 1000, 500, 100, 25, 5, 1}
 
+// pileDsNow slots your Techno Chip into the list by value, so stacks and piles are built
+// from it and show its colour.
+func pileDsNow() []Cash {
+	if stdChip(technoVal) || technoVal == pileDs[0] {
+		return pileDs
+	}
+	out := make([]Cash, 0, len(pileDs)+1)
+	done := false
+	for _, d := range pileDs {
+		if !done && technoVal > d {
+			out, done = append(out, technoVal), true
+		}
+		out = append(out, d)
+	}
+	return out
+}
+
 func pileCols(amt Cash) []pileCol {
 	var cols []pileCol
-	for _, d := range pileDs {
+	for _, d := range pileDsNow() {
 		if q := idiv(amt, d); q > 0 {
 			cols = append(cols, pileCol{d, int(min(q, 1000))})
 			amt -= q * d
@@ -2175,7 +2197,7 @@ func pileTop(x, y, r float64, amt, d Cash) (float64, float64) {
 func seatPile(x, y, w float64, amt Cash) { seatPileR(x, y, w, amt, 11) }
 
 func seatPileR(x, y, w float64, amt Cash, r float64) {
-	ds := pileDs
+	ds := pileDsNow()
 	start := len(ds) - 1
 	for i, d := range ds {
 		if idiv(amt, d) >= 4 {
